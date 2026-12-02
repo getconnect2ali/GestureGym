@@ -1,0 +1,5 @@
+<linker>
+  <!-- Keep physics in WebGL builds: some objects are created from code only, so Unity's stripping can't see them. -->
+  <assembly fullname="UnityEngine.PhysicsModule" preserve="all"/>
+  <assembly fullname="UnityEngine.Physics2DModule" preserve="all"/>
+</linker>

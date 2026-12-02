@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gesture Gym — train your hands, eyes &amp; face</title>
+  <meta name="description" content="Calm, camera-guided desk breaks and 10 webcam mini games. Runs in your browser; your camera never leaves your device.">
+  <meta property="og:title" content="Gesture Gym · reset your body in 3 minutes">
+  <meta property="og:description" content="Calm, camera-guided desk breaks built on published research, plus 10 webcam games you play with your hands, eyes and face. Runs in your browser, even on your phone.">
+  <meta name="theme-color" content="#0D0E12">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="unity-container">
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <div id="loader">
+      <div class="logo"><span class="eye"></span></div>
+      <h1>Gesture Gym</h1>
+      <p>Loading the arcade…</p>
+      <div class="bar"><div id="bar-fill"></div></div>
+    </div>
+    <div id="preview"><canvas id="preview-canvas" width="320" height="240"></canvas><span>Tracking</span></div>
+  </div>
+
+  <script>
+    // ---- Analytics (PostHog). Paste your Project API key (starts with "phc_"). Empty = analytics off. ----
+    // Use https://eu.i.posthog.com as host if you created the project in PostHog's EU region.
+    window.GG_ANALYTICS = { key: "phc_zWBMrSajLEw6XfK4UVJmURuW58H3YkaZGqrcSdrcVkMk", host: "https://eu.i.posthog.com" };
+  </script>
+  <script src="analytics.js"></script>
+  <script type="module" src="tracking.js"></script>
+  <script>
+    var canvas = document.querySelector("#unity-canvas");
+    var buildUrl = "Build";
+    var loaderUrl = buildUrl + "/docs.loader.js";
+    var config = {
+      dataUrl: buildUrl + "/docs.data.unityweb",
+      frameworkUrl: buildUrl + "/docs.framework.js.unityweb",
+      codeUrl: buildUrl + "/docs.wasm.unityweb",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "Gesture Gym",
+      productName: "Gesture Gym",
+      productVersion: "0.1.0",
+    };
+
+    var script = document.createElement("script");
+    script.src = loaderUrl;
+    script.onload = function () {
+      if (window.GGA) GGA.track("loading_started", { seconds: GGA.since() });
+      createUnityInstance(canvas, config, function (progress) {
+        document.querySelector("#bar-fill").style.width = (100 * progress) + "%";
+      }).then(function (instance) {
+        window.unityInstance = instance;
+        if (window.GGA) GGA.track("game_loaded", { seconds: GGA.since() });
+        document.querySelector("#loader").style.display = "none";
+        if (window.GG && window.GG.onUnityReady) window.GG.onUnityReady();
+      }).catch(function (message) {
+        if (window.GGA) GGA.track("load_failed", { message: String(message).slice(0, 200) });
+        alert(message);
+      });
+    };
+    document.body.appendChild(script);
+  </script>
+</body>
+</html>
