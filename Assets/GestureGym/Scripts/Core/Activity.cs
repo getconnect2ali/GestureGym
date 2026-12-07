@@ -166,7 +166,7 @@ namespace GestureGym
         public static void SubmitScore(int game, int score)
         {
             if (!Enabled || score <= 0 || App.I == null) return;
-            var body = "{\"player_id\":\"" + Activity.PlayerId + "\",\"name\":\"" + Esc(Activity.DisplayName) + "\",\"game\":" + game + ",\"score\":" + score + "}";
+            var body = "{\"player_id\":\"" + Activity.PlayerId + "\",\"name\":\"" + Esc(Activity.DisplayName) + "\",\"game\":" + game + ",\"score\":" + score + ",\"difficulty\":" + Difficulty.Level + "}";
             App.I.StartCoroutine(Send("POST", "/rest/v1/scores", body, null));
         }
 
@@ -211,7 +211,7 @@ namespace GestureGym
         public static void Top(int game, Action<List<ScoreRow>> done)
         {
             if (!Enabled || App.I == null) { done(null); return; }
-            App.I.StartCoroutine(Send("GET", "/rest/v1/scores?select=player_id,name,game,score&game=eq." + game + "&order=score.desc&limit=200", null, json =>
+            App.I.StartCoroutine(Send("GET", "/rest/v1/scores?select=player_id,name,game,score&game=eq." + game + "&difficulty=eq." + Difficulty.Level + "&order=score.desc&limit=200", null, json =>
             {
                 if (json == null) { done(null); return; }
                 ScoreRows parsed = null;

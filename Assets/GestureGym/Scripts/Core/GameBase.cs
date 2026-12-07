@@ -85,8 +85,9 @@ namespace GestureGym
                 for (int i = 0; i < 2; i++) cursors[i] = Spr("Cursor", UIKit.Circle, UIKit.Sky, Vector2.zero, Vector2.one * 0.35f, 60);
             }
             Setup();
+            baseLives = Lives;
             if (Ambient) BuildAmbient();
-            BuildHearts();
+            ApplyDifficulty();
             camBase = Cam.transform.position; camStored = true;
             ShowHowTo(true);
         }
@@ -106,7 +107,7 @@ namespace GestureGym
             {
                 howTo = false;
                 Time.timeScale = scaleBeforeHowTo;
-                if (!started) { started = true; StartCountdown(); }
+                if (!started) { started = true; ApplyDifficulty(); StartCountdown(); }   // the level may have changed on the card
             });
             p.transform.SetAsLastSibling();
         }
@@ -138,6 +139,8 @@ namespace GestureGym
                 if (stopT <= 0f && !howTo) Time.timeScale = BaseTimeScale;
             }
             if (countdown > 0f && !howTo) UpdateCountdown(ud);
+            // difficulty: every game runs on game time, so this one multiplier sets the pace everywhere
+            if (!howTo && stopT <= 0f && !Over) Time.timeScale = BaseTimeScale * Difficulty.Pace;
             if (!Over && !portrait && !Paused) { PlayTime += Time.deltaTime; Tick(Time.deltaTime); }
             Feel(ud);
         }
@@ -518,6 +521,17 @@ namespace GestureGym
             }
         }
 
+        int baseLives = 3;
+
+        /// <summary>Lives for the chosen difficulty (easier levels add hearts, Expert takes one away).</summary>
+        void ApplyDifficulty()
+        {
+            if (UsesLives) Lives = Mathf.Clamp(baseLives + Difficulty.ExtraLives, 1, Mathf.Max(5, baseLives));
+            foreach (var h in hearts) if (h != null) Destroy(h.gameObject);
+            hearts.Clear();
+            BuildHearts();
+        }
+
         void BuildHearts()
         {
             if (livesT == null) return;
@@ -797,7 +811,7 @@ namespace GestureGym
                 int rank = rows.FindIndex(r => r.player_id == Activity.PlayerId);
                 if (rank >= 0)
                 {
-                    lbT.text = "#" + (rank + 1) + " worldwide · see all";
+                    lbT.text = "#" + (rank + 1) + " worldwide on " + Difficulty.Name + " · see all";
                     lbT.color = rank == 0 ? Gold : UIKit.Lime;
                     if (rank == 0) App.I.Sfx.Tone(1568f, 0.2f, 0.3f);
                 }

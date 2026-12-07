@@ -85,6 +85,7 @@ namespace GestureGym
         int game;
         Action onStart;
         float countdown;
+        Text diffText;
         Text startLabel;
         HowStep[] steps;
         readonly List<Image> stepFills = new List<Image>();
@@ -114,7 +115,7 @@ namespace GestureGym
             bool compact = n >= 5;
             float stepH = compact ? 300f : 340f;
             string footer = Tutorials.Footer(game);
-            float H = 150 + stepH + 40 + (footer.Length > 0 ? 34 : 0) + 120;
+            float H = 150 + stepH + 40 + (footer.Length > 0 ? 34 : 0) + 120 + 100;
             H = Mathf.Min(H, cs.y - 40f);
 
             var card = UIKit.BorderBox(root, UIKit.Card, UIKit.Line2, 32, 0, 0, W, H, "Card");
@@ -175,6 +176,15 @@ namespace GestureGym
                 y += 34;
             }
 
+            // difficulty for this run (Easy is the relaxed default)
+            UIKit.Label(c, "Difficulty", 18, UIKit.Text, FontStyle.Bold, TextAnchor.MiddleLeft).rectTransform.Place(pad, H - 186, 110, 50);
+            DifficultyChips.Build(c, pad + 116, H - 186, 17, 50, () =>
+            {
+                if (diffText != null) diffText.text = Difficulty.Description;
+                if (countdown > 0f) countdown = Mathf.Max(countdown, 5f);   // give time to read before auto-start
+            });
+            diffText = UIKit.Label(c, Difficulty.Description, 16, UIKit.Soft, FontStyle.Normal, TextAnchor.MiddleLeft);
+            diffText.rectTransform.Place(pad, H - 128, W - pad * 2, 26);
             UIKit.Label(c, "No camera? " + keysHint, 16, UIKit.Muted).rectTransform.Place(pad, H - 84, W - pad * 2 - 300, 50);
             var start = UIKit.Btn(c, "Start", UIKit.Lime, UIKit.Bg, 24, Begin);
             start.Rt().Place(W - pad - 260, H - 96, 260, 66);

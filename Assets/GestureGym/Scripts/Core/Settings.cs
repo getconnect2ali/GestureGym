@@ -33,6 +33,8 @@ namespace GestureGym
         public static float MusicVolume { get { return F("music", 0.5f); } set { SF("music", value); } }
         public static bool CalmVisuals { get { return B("calm", false); } set { SB("calm", value); } }
         public static int SessionMinutes { get { return I("minutes", 3); } set { SI("minutes", value); } }
+        /// <summary>Arcade difficulty: 0 Easy (default) · 1 Medium · 2 Hard · 3 Expert. See <see cref="Difficulty"/>.</summary>
+        public static int DifficultyLevel { get { return Mathf.Clamp(I("difficulty", 0), 0, 3); } set { SI("difficulty", Mathf.Clamp(value, 0, 3)); } }
         public static int Profession { get { return I("profession", 0); } set { SI("profession", value); } }
 
         /// <summary>Send usage events with the player name (never video).</summary>
@@ -91,5 +93,32 @@ namespace GestureGym
             if (InputHub.I != null) ResetCalibration(InputHub.I);
             if (Changed != null) Changed();
         }
+    }
+
+    /// <summary>
+    /// Arcade difficulty. Every game runs on game time, so one pace multiplier slows (or speeds up) spawns,
+    /// falling objects, enemies and timers in all 10 games at once; easier levels also add lives.
+    /// Hard is the original tuning.
+    /// </summary>
+    public static class Difficulty
+    {
+        public static readonly string[] Names = { "Easy", "Medium", "Hard", "Expert" };
+        static readonly string[] About =
+        {
+            "Slow and forgiving, with 2 extra lives. Just relax and play.",
+            "A little quicker, with 1 extra life.",
+            "The full-speed challenge.",
+            "Faster, with one life less. For high scores.",
+        };
+        static readonly float[] Paces = { 0.6f, 0.8f, 1f, 1.2f };
+        static readonly int[] Extra = { 2, 1, 0, -1 };
+        public static readonly Color[] Colors = { UIKit.Calm, UIKit.Sky, UIKit.Coral, UIKit.Purple };
+
+        public static int Level { get { return Settings.DifficultyLevel; } }
+        public static string Name { get { return Names[Level]; } }
+        public static string Description { get { return About[Level]; } }
+        /// <summary>Game-time multiplier (Hard = 1).</summary>
+        public static float Pace { get { return Paces[Level]; } }
+        public static int ExtraLives { get { return Extra[Level]; } }
     }
 }

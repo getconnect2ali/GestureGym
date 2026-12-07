@@ -108,4 +108,33 @@ namespace GestureGym
 
         public static float WidthFor(string text, int size) { return text.Length * size * 0.56f + 44f; }
     }
+
+    /// <summary>Easy · Medium · Hard · Expert chips. Returns the row's width.</summary>
+    public static class DifficultyChips
+    {
+        public static float Build(Transform parent, float x, float y, int size, float h, Action changed)
+        {
+            var chips = new System.Collections.Generic.List<Chip>();
+            float cx = x;
+            for (int i = 0; i < Difficulty.Names.Length; i++)
+            {
+                int k = i;
+                float w = Chip.WidthFor(Difficulty.Names[i], size);
+                Chip c = null;
+                c = Chip.Create(parent, Difficulty.Names[i], Difficulty.Colors[i], () =>
+                {
+                    Settings.DifficultyLevel = k;
+                    for (int j = 0; j < chips.Count; j++) chips[j].Select(j == k);
+                    App.I.Sfx.Tone(440f + k * 110f, 0.07f, 0.2f);
+                    Backend.Track("difficulty_set", Backend.Props("level", Difficulty.Names[k]));
+                    if (changed != null) changed();
+                }, size);
+                c.Button.Rt().Place(cx, y, w, h);
+                c.Select(i == Difficulty.Level);
+                chips.Add(c);
+                cx += w + 8;
+            }
+            return cx - 8 - x;
+        }
+    }
 }

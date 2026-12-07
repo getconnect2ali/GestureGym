@@ -238,19 +238,22 @@ namespace GestureGym
             }
             float chipsH = rowY + chipH;
             float tableH = 11 * 50 + 20;
-            float h = 110 + chipsH + 24 + tableH;
-            var c = Card("Leaderboard", Backend.Enabled ? "Top players worldwide. Your rows are highlighted." : "Global leaderboard is offline in this build, so here are your best runs on this device.", h, UIKit.Coral);
+            float h = 110 + 64 + chipsH + 24 + tableH;
+            var c = Card("Leaderboard", Backend.Enabled ? "Top players worldwide, with a separate board for each difficulty. Your rows are highlighted." : "Global leaderboard is offline in this build, so here are your best runs on this device.", h, UIKit.Coral);
+            // each difficulty has its own board
+            UIKit.Label(c, "Difficulty", 16, UIKit.Muted, FontStyle.Bold, TextAnchor.MiddleLeft).rectTransform.Place(Pad, 112, 100, 44);
+            DifficultyChips.Build(c, Pad + 104, 112, 15, 44, () => SelectGame(boardGame, false));
             x = 0; rowY = 0;
             for (int i = 0; i < 10; i++)
             {
                 int k = i;
                 if (x + widths[i] > maxW) { x = 0; rowY += chipH + gap; }
                 var chip = Chip.Create(c, GameCatalog.All[i].Name, GameCatalog.All[i].Color, () => SelectGame(k), 15);
-                chip.Button.Rt().Place(Pad + x, 112 + rowY, widths[i], chipH);
+                chip.Button.Rt().Place(Pad + x, 176 + rowY, widths[i], chipH);
                 gameChips.Add(chip);
                 x += widths[i] + gap;
             }
-            boardBox = UIKit.Node(c, "Board").Place(Pad, 112 + chipsH + 24, W - Pad * 2, tableH);
+            boardBox = UIKit.Node(c, "Board").Place(Pad, 176 + chipsH + 24, W - Pad * 2, tableH);
             SelectGame(boardGame, false);
         }
 
@@ -269,7 +272,7 @@ namespace GestureGym
                     if (this == null || boardBox == null || asked != boardGame) return;
                     ClearBoard();
                     if (rows == null) { Row(0, "", "Couldn't reach the leaderboard. Check your connection.", "", false); return; }
-                    if (rows.Count == 0) { Row(0, "", "No scores yet. Be the first!", "", false); return; }
+                    if (rows.Count == 0) { Row(0, "", "No " + Difficulty.Name + " scores yet. Be the first!", "", false); return; }
                     Header3();
                     for (int i = 0; i < rows.Count; i++)
                         Row(i + 1, "#" + (i + 1), rows[i].name, rows[i].score.ToString(), rows[i].player_id == Activity.PlayerId);

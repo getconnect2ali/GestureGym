@@ -1,6 +1,6 @@
 # Gesture Gym
 
-**Version 0.1.0** · first public preview
+**Version 0.2.0** · difficulty levels
 
 **Train your hands, eyes & face.** Ten webcam mini games you play in the browser with blinks, glances, expressions and finger gestures. Built with Unity 2022.3 and MediaPipe. The camera feed never leaves the player's device.
 
@@ -8,6 +8,7 @@ What's inside:
 
 - **Unwind**: 1, 3 or 5-minute camera-guided desk breaks (cyclic sighing, 20-20-20 eye rest, neck, shoulder and hand release), tailored to 9 professions.
 - **Night Wind-down**: a 30-night bedtime program (6-a-minute breathing, a to-do list for tomorrow, muscle release and a Moonlight Stillness challenge) with milestones, a morning sleep check-in and a sleep log.
+- **Difficulty levels**: Easy (default), Medium, Hard and Expert. Pick one on the home page or on the how-to-play card before each game. Easier levels slow the whole game down and add lives (Easy: 60% speed, +2 lives; Medium: 80%, +1; Hard: the original; Expert: 120%, one life less), so the games stay relaxing.
 - **The arcade**: 10 gesture games, each with an animated how-to-play card that ticks off moves as the camera sees them.
 - **Arcade game feel**: a 3-2-1 countdown, combos with a multiplier of up to x5, floating score popups and callouts (PERFECT, CLOSE CALL, GOLDEN), screen shake and hit-stop on big moments, heart lives with a last-life heartbeat, and a results card with 1–3 stars, max combo, accuracy and time. Each game adds its own twists, such as golden items, timing grades, waves, near-miss bonuses and a final-10-seconds rush. "Calm visuals" in Settings tones down the shake and flashes.
 - **Profile**: activity history, streaks, personal bests and leaderboards. New players are asked for their name once, before their first game or reset, so their scores appear under it on the worldwide leaderboard. Soft generated background music.
@@ -65,7 +66,7 @@ It only controls the Gesture Gym page (a web page can't move the computer's real
 
 Every reset and every game is saved in the player's browser and shown on the **Profile** page (header button, or "See your profile & leaderboard" after a game): resets done, minutes active, average tension drop (from the before/after check-ins), day streak, a 7-day chart, recent activity, personal bests and a per-game leaderboard.
 
-The **global leaderboard** runs on a free Supabase project (Postgres). This repo is already connected: `Backend.Url` and `Backend.AnonKey` in `Assets/GestureGym/Scripts/Core/Activity.cs` hold the project URL and its **publishable** key. Both are public by design, and row-level security limits them to adding and reading scores. Every finished game submits the score, the Profile page shows the top 10 players per game, and the results card shows the player's world rank ("#3 worldwide"). With the URL left empty, the leaderboard falls back to the player's own best runs on that device.
+The **global leaderboard** runs on a free Supabase project (Postgres). This repo is already connected: `Backend.Url` and `Backend.AnonKey` in `Assets/GestureGym/Scripts/Core/Activity.cs` hold the project URL and its **publishable** key. Both are public by design, and row-level security limits them to adding and reading scores. Every finished game submits the score with its difficulty, each difficulty has its own board, the Profile page shows the top 10 players per game and level, and the results card shows the player's world rank ("#3 worldwide"). With the URL left empty, the leaderboard falls back to the player's own best runs on that device.
 
 ## Analytics (PostHog)
 

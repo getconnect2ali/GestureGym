@@ -189,7 +189,7 @@ namespace GestureGym
             Swap(go);
             var game = (GameBase)go.AddComponent(info.Type);
             game.Begin(info, index);
-            Backend.Track("game_start", Backend.Props("game", index, "name", info.Name));
+            Backend.Track("game_start", Backend.Props("game", index, "name", info.Name, "difficulty", Difficulty.Name));
             Music.SetDuck(0.55f);
             inGame = true;
             Settings.Want(info.NeedsFace, info.NeedsHands, false);

@@ -399,7 +399,14 @@ namespace GestureGym
                 filterChips.Add(c);
                 x += widths[i] + 10;
             }
-            y += 74;
+            // difficulty, right-aligned (its own row on phones)
+            float dw = 0; foreach (var nm in Difficulty.Names) dw += Chip.WidthFor(nm, 17) + 8;
+            bool stack = phone || W < 1000f;
+            float dy = stack ? y + 62 : y;
+            float dx = stack ? 0 : W - dw + 8;
+            if (!stack) UIKit.Label(col, "Difficulty", 17, UIKit.Muted, FontStyle.Bold, TextAnchor.MiddleRight).rectTransform.Place(dx - 110, dy, 100, 50);
+            DifficultyChips.Build(col, dx, dy, 17, 50, null);
+            y += stack ? 136 : 74;
 
             int n = Mathf.Clamp(Mathf.FloorToInt((W + 20f) / 320f), 1, 5);
             float rows = Mathf.Ceil(10f / n);
