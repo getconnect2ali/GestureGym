@@ -11,6 +11,8 @@ namespace GestureGym
         float W, y;
         bool narrow;
         int boardGame;
+        int boardLevel = -1;   // leaderboard filter: -1 all levels, 0–3 one difficulty
+        readonly List<Chip> levelChips = new List<Chip>();
         readonly List<Chip> gameChips = new List<Chip>();
         Text avatarLetter;
 
@@ -239,10 +241,21 @@ namespace GestureGym
             float chipsH = rowY + chipH;
             float tableH = 11 * 50 + 20;
             float h = 110 + 64 + chipsH + 24 + tableH;
-            var c = Card("Leaderboard", Backend.Enabled ? "Top players worldwide, with a separate board for each difficulty. Your rows are highlighted." : "Global leaderboard is offline in this build, so here are your best runs on this device.", h, UIKit.Coral);
+            var c = Card("Leaderboard", Backend.Enabled ? "Top players worldwide on all levels, or pick a difficulty. Your rows are highlighted." : "Global leaderboard is offline in this build, so here are your best runs on this device.", h, UIKit.Coral);
             // each difficulty has its own board
             UIKit.Label(c, "Difficulty", 16, UIKit.Muted, FontStyle.Bold, TextAnchor.MiddleLeft).rectTransform.Place(Pad, 112, 100, 44);
-            DifficultyChips.Build(c, Pad + 104, 112, 15, 44, () => SelectGame(boardGame, false));
+            float lx = Pad + 104;
+            for (int i = -1; i < Difficulty.Names.Length; i++)
+            {
+                int k = i;
+                string label = i < 0 ? "All" : Difficulty.Names[i];
+                float lw = Chip.WidthFor(label, 15);
+                var lc = Chip.Create(c, label, i < 0 ? UIKit.Text : Difficulty.Colors[i], () => SelectLevel(k), 15);
+                lc.Button.Rt().Place(lx, 112, lw, 44);
+                levelChips.Add(lc);
+                lx += lw + 8;
+            }
+            for (int i = 0; i < levelChips.Count; i++) levelChips[i].Select(i - 1 == boardLevel);
             x = 0; rowY = 0;
             for (int i = 0; i < 10; i++)
             {
@@ -257,6 +270,14 @@ namespace GestureGym
             SelectGame(boardGame, false);
         }
 
+        void SelectLevel(int level)
+        {
+            boardLevel = level;
+            for (int i = 0; i < levelChips.Count; i++) levelChips[i].Select(i - 1 == level);
+            App.I.Sfx.Tone(523, 0.06f, 0.2f);
+            SelectGame(boardGame, false);
+        }
+
         void SelectGame(int g, bool sound = true)
         {
             boardGame = g;
@@ -266,17 +287,21 @@ namespace GestureGym
             if (Backend.Enabled)
             {
                 Row(0, "", "Loading…", "", false);
-                int asked = g;
+                int asked = g, askedLevel = boardLevel;
                 Backend.Top(g, rows =>
                 {
-                    if (this == null || boardBox == null || asked != boardGame) return;
+                    if (this == null || boardBox == null || asked != boardGame || askedLevel != boardLevel) return;
                     ClearBoard();
                     if (rows == null) { Row(0, "", "Couldn't reach the leaderboard. Check your connection.", "", false); return; }
-                    if (rows.Count == 0) { Row(0, "", "No " + Difficulty.Name + " scores yet. Be the first!", "", false); return; }
+                    if (rows.Count == 0) { Row(0, "", "No " + (askedLevel < 0 ? "" : Difficulty.Names[askedLevel] + " ") + "scores yet. Be the first!", "", false); return; }
                     Header3();
                     for (int i = 0; i < rows.Count; i++)
-                        Row(i + 1, "#" + (i + 1), rows[i].name, rows[i].score.ToString(), rows[i].player_id == Activity.PlayerId);
-                });
+                    {
+                        // "All" mixes levels, so show which level each score was set on
+                        string who = askedLevel < 0 ? rows[i].name + "  ·  " + Difficulty.Names[Mathf.Clamp(rows[i].difficulty, 0, 3)] : rows[i].name;
+                        Row(i + 1, "#" + (i + 1), who, rows[i].score.ToString(), rows[i].player_id == Activity.PlayerId);
+                    }
+                }, boardLevel);
             }
             else
             {

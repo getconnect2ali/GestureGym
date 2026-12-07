@@ -147,7 +147,7 @@ namespace GestureGym
         }
     }
 
-    [Serializable] public class ScoreRow { public string player_id; public string name; public int game; public int score; }
+    [Serializable] public class ScoreRow { public string player_id; public string name; public int game; public int score; public int difficulty = 2; }
     [Serializable] class ScoreRows { public ScoreRow[] rows; }
 
     /// <summary>
@@ -208,10 +208,13 @@ namespace GestureGym
         }
 
         /// <summary>Top players for a game (best score per player).</summary>
-        public static void Top(int game, Action<List<ScoreRow>> done)
+        /// <summary>Top 10 players (best score each) for a game. level: 0–3 one difficulty, -1 all levels, -2 the player's current level.</summary>
+        public static void Top(int game, Action<List<ScoreRow>> done, int level = -2)
         {
             if (!Enabled || App.I == null) { done(null); return; }
-            App.I.StartCoroutine(Send("GET", "/rest/v1/scores?select=player_id,name,game,score&game=eq." + game + "&difficulty=eq." + Difficulty.Level + "&order=score.desc&limit=200", null, json =>
+            if (level == -2) level = Difficulty.Level;
+            string filter = level >= 0 ? "&difficulty=eq." + level : "";
+            App.I.StartCoroutine(Send("GET", "/rest/v1/scores?select=player_id,name,game,score,difficulty&game=eq." + game + filter + "&order=score.desc&limit=200", null, json =>
             {
                 if (json == null) { done(null); return; }
                 ScoreRows parsed = null;
