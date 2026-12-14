@@ -64,7 +64,7 @@ GG.setTrackers = (face, hands, pose) => {
   if (status === "running") ensureModels();
 };
 
-GG.openUrl = (url) => { if (url.startsWith("mailto:")) window.location.href = url; else window.open(url, "_blank", "noopener"); };
+GG.openUrl = (url) => { if (url.startsWith("mailto:") || !/^https?:/i.test(url)) window.location.href = url; else window.open(url, "_blank", "noopener"); };   // relative links (gym/) open in the same tab
 
 async function create(kind) {
   const opts = (delegate) => {

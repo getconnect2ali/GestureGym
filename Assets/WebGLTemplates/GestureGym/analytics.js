@@ -19,6 +19,8 @@
     },
     /** Name this player in PostHog with the id and player name they chose in the game. */
     identify: function (id, props) {
+      // share the player's id + name with the Gym Tracker page (same site), even when stats are off
+      try { if (id) localStorage.setItem("gg_player", JSON.stringify({ id: id, name: (props && props.name) || "" })); } catch (e) {}
       if (!GGA.enabled || !id) return;
       if (ph) ph.identify(id, props || {});
       else who = [id, props || {}];

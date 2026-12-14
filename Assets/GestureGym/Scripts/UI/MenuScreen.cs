@@ -66,6 +66,7 @@ namespace GestureGym
 
             y = 36;
             Header();
+            GymBanner();
             Hero();
             bool evening = System.DateTime.Now.Hour >= 19 || System.DateTime.Now.Hour < 4 || NightProgram.NearBedtime;
             if (evening) Night();
@@ -117,6 +118,40 @@ namespace GestureGym
         }
 
         void StartReset() { App.I.StartUnwind(Settings.Profession, Settings.SessionMinutes); }
+
+        // ---------------------------------------------------------------- gym tracker (one tap to switch)
+        void OpenGym()
+        {
+            Backend.Track("gym_tracker_open", "{\"from\":\"menu\"}");
+            GestureBridge.OpenUrl("gym/index.html");
+        }
+
+        void GymBanner()
+        {
+            float h = phone ? 112 : 100;
+            var b = UIKit.Btn(col, "", UIKit.Card, UIKit.Text, 18, OpenGym, 26, UIKit.Line2);
+            b.Rt().Place(0, y, W, h);
+            var t = b.transform;
+            var ic = UIKit.Box(t, UIKit.Lime, 18, "GymIcon");
+            ic.rectTransform.Place(18, (h - 64) / 2, 64, 64);
+            UIKit.Box(ic.transform, UIKit.Bg, 2, "Bar").rectTransform.Place(16, 29, 32, 6);
+            UIKit.Box(ic.transform, UIKit.Bg, 3, "PlateL").rectTransform.Place(12, 19, 8, 26);
+            UIKit.Box(ic.transform, UIKit.Bg, 3, "PlateR").rectTransform.Place(44, 19, 8, 26);
+            UIKit.Box(ic.transform, UIKit.Bg, 2, "CapL").rectTransform.Place(6, 25, 6, 14);
+            UIKit.Box(ic.transform, UIKit.Bg, 2, "CapR").rectTransform.Place(52, 25, 6, 14);
+            float tx = 100, right = phone ? 56 : 200;
+            UIKit.Label(t, "NEW  ·  GYM TRACKER", phone ? 13 : 14, UIKit.Lime, FontStyle.Bold).rectTransform.Place(tx, phone ? 18 : 20, W - tx - right, 22);
+            UIKit.Label(t, phone ? "Weekly gym plan with a 3D form coach" : "Your weekly gym plan with a 3D form coach, sets, rest timer and body progress",
+                phone ? 19 : 21, UIKit.Text, FontStyle.Bold).rectTransform.Place(tx, phone ? 42 : 46, W - tx - right, phone ? 54 : 32);
+            if (phone)
+                UIKit.Label(t, "\u203A", 44, UIKit.Lime, FontStyle.Bold, TextAnchor.MiddleCenter).rectTransform.Place(W - 52, 0, 40, h);
+            else
+            {
+                UIKit.Box(t, UIKit.Lime, 999, "OpenPill").rectTransform.Place(W - 176, (h - 52) / 2, 154, 52);
+                UIKit.Label(t, "Open  \u2192", 19, UIKit.Bg, FontStyle.Bold, TextAnchor.MiddleCenter).rectTransform.Place(W - 176, (h - 52) / 2, 154, 52);
+            }
+            y += h + (phone ? 28 : 40);
+        }
 
         // ---------------------------------------------------------------- hero
         void Hero()
