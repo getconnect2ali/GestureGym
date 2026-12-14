@@ -49,6 +49,18 @@ mergeInto(LibraryManager.library, {
       } else fallback();
     } catch (e) { fallback(); }
   },
+  GG_AccountUsername: function () {
+    var u = ""; try { u = (window.GGAccount && GGAccount.username()) || ""; } catch (e) {}
+    var size = lengthBytesUTF8(u) + 1, buf = _malloc(size); stringToUTF8(u, buf, size); return buf;
+  },
+  GG_AccountCheck: function (u, go, method) {
+    if (window.GGAccount) GGAccount.unityCheck(UTF8ToString(u), UTF8ToString(go), UTF8ToString(method));
+  },
+  GG_AccountClaim: function (u, name, player, go, method) {
+    var G = UTF8ToString(go), M = UTF8ToString(method);
+    if (window.GGAccount) GGAccount.unityClaim(UTF8ToString(u), UTF8ToString(name), UTF8ToString(player), G, M);
+    else if (window.unityInstance) unityInstance.SendMessage(G, M, JSON.stringify({ ok: false, error: "Accounts aren't loaded. Refresh the page.", offline: true }));
+  },
   GG_OpenUrl: function (url) {
     var u = UTF8ToString(url);
     if (window.GG && window.GG.openUrl) window.GG.openUrl(u); else window.open(u, "_blank");

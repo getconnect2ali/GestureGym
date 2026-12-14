@@ -18,6 +18,13 @@ namespace GestureGym
         [DllImport("__Internal")] static extern void GG_Identify(string id, string json);
         [DllImport("__Internal")] static extern void GG_Copy(string text);
         [DllImport("__Internal")] static extern void GG_SetDetail(int on);
+        [DllImport("__Internal")] static extern string GG_AccountUsername();
+        [DllImport("__Internal")] static extern void GG_AccountCheck(string u, string go, string method);
+        [DllImport("__Internal")] static extern void GG_AccountClaim(string u, string name, string player, string go, string method);
+        /// <summary>Unique username shared with the Gym Tracker (account.js). Empty if not created yet.</summary>
+        public static string AccountUsername() { try { return GG_AccountUsername() ?? ""; } catch { return ""; } }
+        public static void AccountCheck(string u, string go, string method) { GG_AccountCheck(u, go, method); }
+        public static void AccountClaim(string u, string name, string player, string go, string method) { GG_AccountClaim(u, name, player, go, method); }
         /// <summary>Ask the tracker for the dense face outline (home page avatar).</summary>
         public static void SetDetail(bool on) { GG_SetDetail(on ? 1 : 0); }
         public static void Copy(string text) { GG_Copy(text); }
@@ -30,6 +37,12 @@ namespace GestureGym
         public static void OpenUrl(string url) { GG_OpenUrl(url); }
 #else
         public static void Start() { if (InputHub.I != null) InputHub.I.Status = "nocamera"; }
+        // editor: pretend the server said yes
+        public static string AccountUsername() { return PlayerPrefs.GetString("acct_username", ""); }
+        public static void AccountCheck(string u, string go, string method)
+        { var g = GameObject.Find(go); if (g) g.SendMessage(method, "{\"username\":\"" + u + "\",\"status\":\"ok\"}"); }
+        public static void AccountClaim(string u, string name, string player, string go, string method)
+        { PlayerPrefs.SetString("acct_username", u); var g = GameObject.Find(go); if (g) g.SendMessage(method, "{\"ok\":true,\"username\":\"" + u + "\",\"name\":\"" + u + "\"}"); }
         public static void SetPreview(bool on) { }
         public static void SetTrackers(bool face, bool hands, bool body) { }
         public static void OpenUrl(string url) { Application.OpenURL(url); }

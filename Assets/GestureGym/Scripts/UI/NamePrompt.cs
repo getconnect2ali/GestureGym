@@ -11,18 +11,33 @@ namespace GestureGym
     /// </summary>
     public class NamePrompt : MonoBehaviour
     {
-        public static bool Needed { get { return string.IsNullOrEmpty(Activity.PlayerName); } }
+        static string cachedUser;
+        /// <summary>True until the player has a unique username (shared with the Gym Tracker).</summary>
+        public static bool Needed
+        {
+            get
+            {
+                if (string.IsNullOrEmpty(cachedUser)) cachedUser = GestureBridge.AccountUsername();
+                if (!string.IsNullOrEmpty(cachedUser) && Activity.PlayerName != cachedUser) Activity.PlayerName = cachedUser;
+                return string.IsNullOrEmpty(cachedUser) && !offlineOk;
+            }
+        }
+        static bool offlineOk;   // server unreachable: let them play this session with a local name
+        public static string Username { get { if (string.IsNullOrEmpty(cachedUser)) cachedUser = GestureBridge.AccountUsername(); return cachedUser ?? ""; } }
 
         Action then;
         InputField field;
-        Text status;
+        Text status, goLabel;
+        float checkAt = -1f; string lastChecked = "", available = ""; bool busy, offline;
         RectTransform card;
         float openT;
 
         /// <summary>Ask for a name, then run `then`. `what` names the thing that starts, e.g. "Blink Runner".</summary>
         public static void Show(string what, string button, Action then)
         {
+            var old = GameObject.Find("NamePrompt"); if (old) Destroy(old);
             var canvas = UIKit.MakeCanvas("NamePrompt", 800);
+            canvas.gameObject.name = "NamePrompt";
             var p = canvas.gameObject.AddComponent<NamePrompt>();
             p.then = then;
             p.Build((RectTransform)canvas.transform, what, button);
@@ -53,17 +68,25 @@ namespace GestureGym
             var pupil = UIKit.Dot(logo.transform, UIKit.Bg); pupil.rectTransform.PlaceC(0, 0, 13, 13);
             y += 88;
 
-            UIKit.Label(c, "What should we call you?", W < 520 ? 28 : 32, UIKit.Text, FontStyle.Bold).rectTransform.Place(pad, y, W - pad * 2, 42);
-            y += 64;
+            UIKit.Label(c, "Create your username", W < 520 ? 28 : 32, UIKit.Text, FontStyle.Bold).rectTransform.Place(pad, y, W - pad * 2, 42);
+            y += 48;
+            UIKit.Label(c, "It's unique. Friends find you by it, and it shows on the leaderboards here and in Gym Tracker.", 16, UIKit.Muted)
+                .rectTransform.Place(pad, y, W - pad * 2, 44);
+            y += 60;
 
             field = NameField(c, pad, y, W - pad * 2, 64);
+            var start = Activity.PlayerName ?? "";
+            field.text = Clean(string.IsNullOrEmpty(Username) ? start.Replace(' ', '_') : Username);
+            field.onValueChanged.AddListener(v => { var cl = Clean(v); if (cl != v) { field.text = cl; field.caretPosition = cl.Length; } checkAt = Time.unscaledTime + 0.45f; available = ""; Status("", UIKit.Muted); });
             y += 80;
             status = UIKit.Label(c, "", 15, UIKit.Coral, FontStyle.Normal, TextAnchor.UpperLeft);
             status.rectTransform.Place(pad + 4, y - 12, W - pad * 2, 22);
-            y += 14;
+            y += 18;
 
             var go = UIKit.Btn(c, button, UIKit.Lime, UIKit.Bg, 21, Submit);
             go.Rt().Place(pad, y, W - pad * 2, 62);
+            goLabel = go.GetComponentInChildren<Text>();
+            checkAt = Time.unscaledTime + 0.2f;
             y += 62 + 36;
 
             card.sizeDelta = new Vector2(W, y);
@@ -78,12 +101,14 @@ namespace GestureGym
             bg.raycastTarget = true;
             var text = UIKit.Label(bg.transform, "", 24, UIKit.Text, FontStyle.Bold, TextAnchor.MiddleLeft);
             text.supportRichText = false;
-            text.rectTransform.Stretch(); text.rectTransform.offsetMin = new Vector2(20, 0); text.rectTransform.offsetMax = new Vector2(-20, 0);
-            var ph = UIKit.Label(bg.transform, "Your name", 24, UIKit.Muted, FontStyle.Italic, TextAnchor.MiddleLeft);
-            ph.rectTransform.Stretch(); ph.rectTransform.offsetMin = new Vector2(20, 0); ph.rectTransform.offsetMax = new Vector2(-20, 0);
+            text.rectTransform.Stretch(); text.rectTransform.offsetMin = new Vector2(46, 0); text.rectTransform.offsetMax = new Vector2(-20, 0);
+            var at = UIKit.Label(bg.transform, "@", 24, UIKit.Muted, FontStyle.Bold, TextAnchor.MiddleLeft);
+            at.rectTransform.Stretch(); at.rectTransform.offsetMin = new Vector2(20, 0);
+            var ph = UIKit.Label(bg.transform, "username", 24, UIKit.Muted, FontStyle.Italic, TextAnchor.MiddleLeft);
+            ph.rectTransform.Stretch(); ph.rectTransform.offsetMin = new Vector2(46, 0); ph.rectTransform.offsetMax = new Vector2(-20, 0);
             var f = bg.gameObject.AddComponent<InputField>();
             f.textComponent = text; f.placeholder = ph; f.targetGraphic = bg;
-            f.characterLimit = 24; f.lineType = InputField.LineType.SingleLine;
+            f.characterLimit = 20; f.lineType = InputField.LineType.SingleLine;
             f.caretColor = UIKit.Lime; f.customCaretColor = true; f.caretWidth = 2;
             f.selectionColor = UIKit.A(UIKit.Sky, 0.35f);
             return f;
@@ -96,25 +121,78 @@ namespace GestureGym
             card.localScale = Vector3.one * s * Mathf.Min(1f, (UIKit.CanvasSize().y - 24f) / card.sizeDelta.y);
             if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) Submit();
             if (Input.GetKeyDown(KeyCode.Escape)) Close();
-            if (status.text.Length > 0 && field.text.Trim().Length >= 2) status.text = "";
+            if (checkAt > 0 && Time.unscaledTime >= checkAt) { checkAt = -1; Check(); }
         }
 
+        static string Clean(string v)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var ch in (v ?? "").ToLowerInvariant()) if ((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_' || ch == '.') sb.Append(ch);
+            return sb.Length > 20 ? sb.ToString(0, 20) : sb.ToString();
+        }
+        static bool Valid(string u) { return u.Length >= 3 && u.Length <= 20 && !u.StartsWith(".") && !u.StartsWith("_") && !u.EndsWith(".") && !u.EndsWith("_") && !u.Contains(".."); }
+        void Status(string t, Color c) { status.text = t; status.color = c; }
+
+        void Check()
+        {
+            var u = field.text;
+            if (u.Length == 0) { Status("", UIKit.Muted); return; }
+            if (!Valid(u)) { Status("3–20 letters, numbers, _ or . (not at the start or end)", UIKit.Coral); return; }
+            if (u == Username) { available = u; Status("\u2713 That's you", UIKit.Lime); return; }
+            lastChecked = u; Status("Checking…", UIKit.Muted);
+            GestureBridge.AccountCheck(u, "NamePrompt", "OnCheck");
+        }
+
+        [Serializable] class CheckResult { public string username; public string status; }
+        [Serializable] class ClaimResult { public bool ok; public string username; public string name; public string error; public bool offline; }
+
+        public void OnCheck(string json)
+        {
+            var r = JsonUtility.FromJson<CheckResult>(json);
+            if (r == null || r.username != field.text) return;
+            if (r.status == "ok") { available = r.username; Status("\u2713 @" + r.username + " is available", UIKit.Lime); }
+            else if (r.status == "taken") Status("@" + r.username + " is taken. Try another.", UIKit.Coral);
+            else if (r.status == "invalid") Status("3–20 letters, numbers, _ or .", UIKit.Coral);
+            else Status("Couldn't check right now. You can still try.", UIKit.Muted);
+        }
+
+        public void OnClaim(string json)
+        {
+            busy = false; goLabel.text = buttonText;
+            var r = JsonUtility.FromJson<ClaimResult>(json);
+            if (r != null && r.ok)
+            {
+                cachedUser = r.username; Activity.PlayerName = r.username;
+                Backend.Track("username_created", Backend.Props("from", "first_play"));
+                App.I.Sfx.Tone(784, 0.08f, 0.3f); App.I.Sfx.Tone(1047, 0.14f, 0.3f);
+                var next = then; Destroy(gameObject); if (next != null) next();
+                return;
+            }
+            offline = r != null && r.offline;
+            Status((r != null ? r.error : "Something went wrong.") + (offline ? " Tap again to play anyway." : ""), UIKit.Coral);
+            App.I.Sfx.Tone(330, 0.1f, 0.25f);
+        }
+
+        string buttonText;
         void Submit()
         {
-            string name = field.text.Trim();
-            if (name.Length < 2)
+            if (busy) return;
+            string u = field.text;
+            if (!Valid(u))
             {
-                status.text = "Type your name first (at least 2 letters).";
+                Status("Pick a username: 3–20 letters, numbers, _ or .", UIKit.Coral);
                 App.I.Sfx.Tone(330, 0.1f, 0.25f);
                 field.ActivateInputField();
                 return;
             }
-            Activity.PlayerName = name;
-            Backend.Track("name_set", Backend.Props("from", "first_play"));
-            App.I.Sfx.Tone(784, 0.08f, 0.3f); App.I.Sfx.Tone(1047, 0.14f, 0.3f);
-            var next = then;
-            Destroy(gameObject);
-            if (next != null) next();
+            if (offline)   // server unreachable: play now, claim next time
+            {
+                offlineOk = true; Activity.PlayerName = u;
+                var n = then; Destroy(gameObject); if (n != null) n();
+                return;
+            }
+            busy = true; if (buttonText == null) buttonText = goLabel.text; goLabel.text = "Creating…";
+            GestureBridge.AccountClaim(u, u, Activity.PlayerId, "NamePrompt", "OnClaim");
         }
 
         void Close()

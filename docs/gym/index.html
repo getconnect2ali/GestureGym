@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Gym Tracker · Gesture Gym</title>
   <meta name="description" content="Your weekly gym plan with a 3D form coach, set logging, rest timer and body progress. Free, in your browser.">
   <meta name="theme-color" content="#0B0D10">
@@ -19,7 +19,7 @@
 <body>
   <header class="top">
     <div class="brand"><span class="logo"><i></i><i></i></span><div><b>Gym Tracker</b><small id="hello">Let's train</small></div></div>
-    <a class="switch" href="../index.html" id="toGG"><span class="eye"></span>Gesture Gym</a>
+    <div class="row" style="gap:8px"><button class="lvlpill" id="lvlPill" data-tab-go="me"></button><a class="switch" href="../index.html" id="toGG"><span class="eye"></span><span class="sw-t">Gesture Gym</span></a></div>
   </header>
 
   <main id="view"></main>
@@ -27,8 +27,9 @@
   <nav class="tabs" id="tabs">
     <button data-tab="today" class="on"><svg viewBox="0 0 24 24"><path d="M3 10h2v4H3zM19 10h2v4h-2zM6 7h2v10H6zM16 7h2v10h-2zM8 11h8v2H8z"/></svg>Today</button>
     <button data-tab="week"><svg viewBox="0 0 24 24"><path d="M5 4h2v2h10V4h2v2h1v15H4V6h1zm1 6v9h12v-9zm2 2h3v3H8z"/></svg>Plan</button>
+    <button data-tab="friends"><svg viewBox="0 0 24 24"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm7.5 0a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM9 13c-3.9 0-7 1.9-7 4.3V20h14v-2.7C16 14.9 12.9 13 9 13zm7.5 0c-.5 0-1 0-1.4.1 1.2.9 1.9 2.1 1.9 3.5V20H22v-2.4c0-2.5-2.5-4.6-5.5-4.6z"/></svg>Friends</button>
     <button data-tab="progress"><svg viewBox="0 0 24 24"><path d="M4 19h16v2H4zM5 15l4-5 4 3 5-7 1.6 1.2-6.2 8.6-4-3-2.8 3.6z"/></svg>Progress</button>
-    <button data-tab="me"><svg viewBox="0 0 24 24"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5z"/></svg>Me</button>
+    <button data-tab="me"><svg viewBox="0 0 24 24"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5z"/></svg>Profile</button>
   </nav>
 
   <!-- exercise sheet with the 3D coach -->
@@ -56,6 +57,7 @@
     <button id="restPlus">+15s</button><button id="restSkip">Skip</button>
   </div>
 
+  <div class="editor" id="editor" hidden></div>
   <div class="modal" id="modal" hidden><div class="modal-card" id="modalCard"></div></div>
   <div class="toast" id="toast"></div>
 
@@ -63,6 +65,7 @@
     window.GG_ANALYTICS = { key: "phc_zWBMrSajLEw6XfK4UVJmURuW58H3YkaZGqrcSdrcVkMk", host: "https://eu.i.posthog.com" };
   </script>
   <script src="../analytics.js" defer></script>
+  <script src="../account.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>

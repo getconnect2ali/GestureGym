@@ -93,9 +93,13 @@ namespace GestureGym
             Letter();
 
             float x = Pad + 120;
-            UIKit.Label(c, "NAME ON THE LEADERBOARD", 13, UIKit.Muted, FontStyle.Bold).rectTransform.Place(x, 36, 400, 18);
-            var input = NameField(c, Activity.PlayerName);
-            input.Rt().Place(x, 60, Mathf.Min(420, W - x - Pad), 54);
+            UIKit.Label(c, "USERNAME", 13, UIKit.Muted, FontStyle.Bold).rectTransform.Place(x, 36, 400, 18);
+            var user = NamePrompt.Username;
+            float fw = Mathf.Min(420, W - x - Pad);
+            UIKit.Label(c, string.IsNullOrEmpty(user) ? "Not created yet" : "@" + user, 26, string.IsNullOrEmpty(user) ? UIKit.Muted : UIKit.Text, FontStyle.Bold, TextAnchor.MiddleLeft)
+                .rectTransform.Place(x, 60, fw - 130, 54);
+            UIKit.Btn(c, string.IsNullOrEmpty(user) ? "Create" : "Change", UIKit.Bg, UIKit.Lime, 17, () => NamePrompt.Show("profile", "Save username", () => App.I.ShowProfile(0)), 999, UIKit.Line2)
+                .Rt().Place(x + fw - 120, 64, 120, 46);
             int first = Activity.All.Count > 0 ? 0 : -1;
             string since = first >= 0 ? "Active since " + Activity.All[0].Local.ToString("d MMM yyyy") : "No activity yet. Start a reset or a game.";
             string work = "Works as " + Routines.All[Settings.Profession].Name;
