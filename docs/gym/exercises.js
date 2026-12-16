@@ -99,7 +99,7 @@ export const EX = {
   },
   one_arm_row: {
     name: "One-arm Dumbbell Row", equip: "Dumbbell + flat bench", primary: ["lats", "upperback"], secondary: ["biceps"],
-    props: ["benchSide", "db"], cam: { az: -70, el: 14, target: [0, 0.65, 0.05], dist: 3.7 },
+    props: ["benchSide", "dbR"], cam: { az: -70, el: 14, target: [0, 0.65, 0.05], dist: 3.7 },
     frames: [
       { p: [0.04, 0.83, -0.12], r: [76, 0, 0], neck: [-25, 0, 0],
         armL: { t: [0.26, 0.47, 0.42], s: W, pole: [0.3, 0, -1], tw: 90 }, armR: { t: [-0.2, 0.4, 0.33], s: W, pole: [-0.3, 1, -0.3], tw: 70 },
@@ -268,7 +268,7 @@ export const EX = {
     props: ["mat"], cam: { az: 70, el: 16, target: [0, 0.35, -0.15], dist: 3.7 },
     frames: [
       { p: [0, 0.12, -0.2], r: [-90, 0, 0], neck: [8, 0, 0], arms: { t: [0.25, 0.04, -0.06], s: W, pole: [0, 1, 0], tw: -90 }, legs: { t: [0.09, 0.17, 0.71], s: W, pole: [0, 1, 0.1], arc: true, foot: { rel: 70 } } },
-      { p: [0, 0.12, -0.2], r: [-90, 0, 0], neck: [8, 0, 0], arms: { t: [0.25, 0.04, -0.06], s: W, pole: [0, 1, 0], tw: -90 }, legs: { t: [0.09, 0.95, -0.1], s: W, pole: [0, 0.2, 1], arc: true, foot: { rel: 70 } } },
+      { p: [0, 0.12, -0.2], r: [-90, 0, 0], neck: [8, 0, 0], arms: { t: [0.25, 0.04, -0.06], s: W, pole: [0, 1, 0], tw: -90 }, legs: { t: [0.09, 0.95, -0.1], s: W, pole: [0, 0.3, -1], arc: true, foot: { rel: 70 } } },
     ], tempo: [1.1, 0.3, 1.8, 0.3],
     setup: ["Lie flat, legs straight, hands under or beside your hips"],
     cues: ["Keep legs straight and lift them to vertical", "Lower slowly, stop just above the floor"],

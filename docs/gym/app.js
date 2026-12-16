@@ -662,7 +662,7 @@ function codeModal() {
 
 // ---------------------------------------------------------------- 3D coach + exercise sheet
 let coach = null, coachP = null, thumbR = null, cur = { day: 0, i: 0 };
-const THUMB_V = "7"; const THUMBS = {};
+const THUMB_V = "9"; const THUMBS = {};
 const thumbKey = () => "gym_thumbs_" + THUMB_V + window.__gymGender;
 const loadThumbs = () => { for (const k in THUMBS) delete THUMBS[k]; try { Object.assign(THUMBS, JSON.parse(localStorage.getItem(thumbKey()) || "{}")); } catch (_) {} };
 loadThumbs();
@@ -744,7 +744,7 @@ function drawSheet() {
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${chips}</div>
     ${formBtn(id)}
     <h2 class="row between"><span>Your sets</span>${last ? `<span class="muted" style="font-size:13px;font-weight:500">Last: ${last.sets.map(s => (s.kg ? s.kg + "×" : "") + s.r).join(", ")}</span>` : ""}</h2>
-    ${(e.unit || (e.hold ? "sec" : "reps")) === "reps" ? `<div class="sethead"><span>Set</span><span>Weight</span><span>Reps</span><span>Done</span></div>` : `<div class="sethead timed"><span>Set</span><span>${e.unit === "min" ? "Minutes" : "Seconds"}</span><span>Done</span></div>`}
+    ${(e.unit || (e.hold ? "sec" : "reps")) === "reps" ? `<div class="sethead"><span>Set</span><span>Weight (kg)</span><span>Reps</span><span>Done</span></div>` : `<div class="sethead timed"><span>Set</span><span>${e.unit === "min" ? "Minutes" : "Seconds"}</span><span>Done</span></div>`}
     <div class="sets" id="sets">${rows}</div>
     <button class="addset" data-addset="1">+ Add a set</button>
     <h2>How to do it</h2>
@@ -866,8 +866,8 @@ function setRows(lg, e) {
     const step = u === "min" ? 1 : 5;
     return `<div class="set ${s.done ? "done" : ""} ${time ? "timed" : ""}" data-set="${k}">
       <span class="no">${k + 1}</span>
-      ${time ? "" : `<div class="step"><button data-inc="kg:-2.5">−</button><input data-f="kg" inputmode="decimal" value="${s.kg ?? ""}" placeholder="${isBW ? "BW" : "0"}"><em>kg</em><button data-inc="kg:2.5">+</button></div>`}
-      <div class="step"><button data-inc="r:-${time ? step : 1}">−</button><input data-f="r" inputmode="numeric" value="${s.r ?? ""}" placeholder="0"><em>${u === "min" ? "min" : u === "sec" ? "sec" : ""}</em><button data-inc="r:${time ? step : 1}">+</button></div>
+      ${time ? "" : `<div class="step"><button data-inc="kg:-2.5">−</button><input data-f="kg" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" value="${s.kg ?? ""}" placeholder="${isBW ? "BW" : "0"}"><button data-inc="kg:2.5">+</button></div>`}
+      <div class="step"><button data-inc="r:-${time ? step : 1}">−</button><input data-f="r" inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="4" value="${s.r ?? ""}" placeholder="0">${time ? `<em>${u}</em>` : ""}<button data-inc="r:${time ? step : 1}">+</button></div>
       <button class="check" data-done="${k}">${ICON.tick}</button></div>`;
   }).join("");
 }

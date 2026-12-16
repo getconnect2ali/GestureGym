@@ -263,12 +263,21 @@ function cableRow() {
   return g;
 }
 function latBar() {
+  // classic lat pulldown bar: straight middle, smooth bends, grips on the angled ends
   const g = new THREE.Group();
-  const b = mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.82, 12), steel, g); b.rotation.z = Math.PI / 2;
+  const pts = [[-0.6, -0.105], [-0.5, -0.06], [-0.36, 0.0], [-0.26, 0.032], [-0.15, 0.045], [0, 0.047], [0.15, 0.045], [0.26, 0.032], [0.36, 0.0], [0.5, -0.06], [0.6, -0.105]]
+    .map(([x, y]) => V(x, y, 0));
+  const curve = new THREE.CatmullRomCurve3(pts, false, "centripetal");
+  mesh(new THREE.TubeGeometry(curve, 96, 0.0135, 12, false), steel, g);
   for (const s of [1, -1]) {
-    const e = mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.24, 12), steel, g, V(s * 0.5, -0.05, 0)); e.rotation.z = s * (Math.PI / 2 + 0.42);
-    const gr = mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.12, 12), iron, g, V(s * 0.25, 0, 0)); gr.rotation.z = Math.PI / 2;
+    // rubber grip sleeve following the slope around x = ±0.4
+    const a = V(s * 0.31, 0.022, 0), b = V(s * 0.5, -0.06, 0);
+    const sub = new THREE.CatmullRomCurve3([a, V(s * 0.36, 0.0, 0), V(s * 0.43, -0.027, 0), b], false, "centripetal");
+    mesh(new THREE.TubeGeometry(sub, 24, 0.0185, 12, false), iron, g);
+    const cap = mesh(new THREE.SphereGeometry(0.015, 12, 8), steel, g, V(s * 0.6, -0.105, 0));
   }
+  // centre eyelet for the cable
+  const ring = mesh(new THREE.TorusGeometry(0.018, 0.005, 8, 16), steel, g, V(0, 0.07, 0));
   return g;
 }
 function vHandle() {
@@ -411,7 +420,16 @@ async function fetchBody(url) {
   const ji = new Uint8Array(buf, o, nv * 4); o += nv * 4;
   const jw = new Uint8Array(buf, o, nv * 4); o += nv * 4;
   const mu = new Uint8Array(buf, o, nv * 2); o += al(nv * 2);
-  const idx = new Uint32Array(buf, o, head.ni);
+  const idx = new Uint32Array(buf, o, head.ni); o += head.ni * 4;
+  const morphs = [];
+  if (head.morph) {                                   // open-hand shapes (left, right), relative to the gripping hands
+    const mr = head.morph.range / 32767;
+    for (let k = 0; k < (head.morph.names || ["open"]).length; k++) {
+      const mq = new Int16Array(buf, o, nv * 3), md = new Float32Array(nv * 3);
+      for (let i = 0; i < nv * 3; i++) md[i] = mq[i] * mr;
+      morphs.push(new THREE.BufferAttribute(md, 3)); o += al(nv * 6);
+    }
+  }
   const pos = new Float32Array(nv * 3), lo = head.lo, sz = head.hi.map((h, k) => h - lo[k]);
   for (let i = 0; i < nv * 3; i++) { const k = i % 3; pos[i] = lo[k] + q[i] / 65535 * sz[k]; }
   const mus = new Float32Array(nv * 2); for (let i = 0; i < nv; i++) { mus[i * 2] = mu[i * 2]; mus[i * 2 + 1] = mu[i * 2 + 1] / 255; }
@@ -423,27 +441,102 @@ async function fetchBody(url) {
   g.setAttribute("skinWeight", new THREE.BufferAttribute(jw, 4, true));
   g.setAttribute("muscle", new THREE.BufferAttribute(mus, 2));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
+  if (morphs.length) { g.morphAttributes.position = morphs; g.morphTargetsRelative = true; }
+  const clothF = new Float32Array(nv * 4);
+  if (head.cloth) { const cq = new Int16Array(buf, o, nv * 4), sc = head.cloth.scale; for (let i = 0; i < nv * 4; i++) clothF[i] = cq[i] * sc; o += al(nv * 8); }
+  else for (let i = 0; i < nv; i++) { clothF[i * 4] = -1; clothF[i * 4 + 1] = -1; }
+  g.setAttribute("cloth", new THREE.BufferAttribute(clothF, 4));
   g.computeBoundingSphere();
   return { g, head };
 }
+const FEMALE = { value: 0 }, BRA = { value: new THREE.Vector2(1.435, 1.23) };
 function bodyMaterial() {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0, envMapIntensity: 0.6 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0, envMapIntensity: 0.6 });
+  m.extensions = { derivatives: true };
   m.onBeforeCompile = sh => {
-    sh.uniforms.uMask = MASK; sh.uniforms.uPump = PUMP;
-    sh.vertexShader = "attribute vec2 muscle;\nuniform float uMask[16];\nuniform float uPump;\nvarying float vMus;\nvarying float vPri;\n" +
+    sh.uniforms.uMask = MASK; sh.uniforms.uPump = PUMP; sh.uniforms.uFemale = FEMALE; sh.uniforms.uBra = BRA;
+    sh.vertexShader = "attribute vec2 muscle;\nattribute vec4 cloth;\nuniform float uMask[16];\nuniform float uPump;\nvarying float vMus;\nvarying float vPri;\nvarying vec4 vCloth;\nvarying vec3 vBind;\n" +
       sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
         float mk = uMask[int(muscle.x + 0.5)];
         vMus = mk > 0.0 ? muscle.y : 0.0; vPri = mk;
-        transformed += objectNormal * vMus * step(0.75, mk) * uPump * 0.0045;`);
-    sh.fragmentShader = "uniform float uPump;\nvarying float vMus;\nvarying float vPri;\n" +
+        vCloth = cloth; vBind = position;
+        transformed += objectNormal * vMus * step(0.75, mk) * uPump * 0.0045 * (1.0 - step(0.0, max(cloth.x, cloth.y)) * 0.6);`);
+    sh.fragmentShader = "uniform float uPump;\nuniform vec2 uBra;\nuniform float uFemale;\nvarying float vMus;\nvarying float vPri;\nvarying vec4 vCloth;\nvarying vec3 vBind;\n" +
+      `float gLine(float d, float w) { float a = fwidth(d) + 1e-5; return 1.0 - smoothstep(w - a, w + a, abs(d)); }
+       float gFade(float ph) { return clamp(1.0 - fwidth(ph) * 0.35, 0.0, 1.0); }\n` +
       sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
-        vec3 mcol = vPri > 0.75 ? vec3(0.95, 0.24, 0.10) : vec3(1.0, 0.6, 0.2);
-        diffuseColor.rgb = mix(diffuseColor.rgb, mcol, smoothstep(0.0, 0.7, vMus) * 0.9);`)
+        // ---------------- garments (drawn from signed-distance fields baked on the body)
+        float aaB = fwidth(vCloth.x) + 1e-5, aaT = fwidth(vCloth.y) + 1e-5;
+        // sports bra: drawn analytically from the bind-pose position (perfectly smooth edges)
+        float bx = abs(vBind.x), by = vBind.y, bz = vBind.z, shY = uBra.x, yb = uBra.y;
+        float frontW = smoothstep(-0.03, 0.0, bz);
+        float scoop = shY - 0.06 - 0.04 * clamp(1.0 - (vBind.x / 0.085) * (vBind.x / 0.085), 0.0, 1.0);
+        float topY = mix(shY - 0.075, scoop, frontW);
+        float dcore = min(min(by - yb, topY - by), 0.19 - bx);
+        float sc = 0.082 + 0.012 * clamp((by - (shY - 0.06)) / 0.1, 0.0, 1.0);
+        float so = min(min(0.0135 - abs(bx - sc), by - yb), shY + 0.1 - by);
+        float kk = 0.012, hh = clamp(0.5 + 0.5 * (so - dcore) / kk, 0.0, 1.0);
+        float dT = mix(dcore, so, hh) + kk * hh * (1.0 - hh);
+        dT = min(dT, vCloth.y + 0.02);          // baked field keeps it off the arms and head
+        aaT = fwidth(dT) + 1e-5;
+        float inB = smoothstep(-aaB, aaB, vCloth.x), inT = smoothstep(-aaT, aaT, dT) * uFemale;
+        float cl = max(inB, inT);
+        float zc = inT > 0.5 ? by - yb : vCloth.z;
+        // knit: fine diagonal interlock + soft vertical ribs, faded out where it would shimmer
+        float p1 = (vBind.x * 0.8 + vBind.z * 0.6 + vBind.y * 0.9) * 2600.0, p2 = (vBind.x * 0.8 + vBind.z * 0.6 - vBind.y * 0.9) * 2600.0;
+        float p3 = (vBind.x * 0.75 + vBind.z * 0.66) * 1500.0;
+        float knit = (sin(p1) * sin(p2)) * 0.5 * gFade(p1) * gFade(p2) + sin(p3) * 0.35 * gFade(p3);
+        float band = (1.0 - smoothstep(0.034 - aaB, 0.034 + aaB, zc)) * step(-0.004, zc) * cl;
+        float hem = inB * (1.0 - smoothstep(0.013 - aaB, 0.013 + aaB, vCloth.x)) * step(0.06, zc);
+        float bands = max(band, hem);
+        float pr = (vBind.x * 0.7 + vBind.z * 0.7) * 2200.0;
+        float bandRib = sin(pr) * gFade(pr);
+        // stitching: dashed double needle along band edges, hems and seams
+        float dash1 = step(0.0, sin((vBind.x * 0.7 + vBind.z * 0.7) * 900.0)), dash2 = step(0.0, sin(vBind.y * 900.0 + vBind.x * 300.0));
+        float st = 0.0;
+        st = max(st, (gLine(zc - 0.0375, 0.0005) + gLine(zc - 0.0415, 0.0005)) * cl * dash1);
+        st = max(st, (gLine(vCloth.x - 0.0165, 0.0005) + gLine(vCloth.x - 0.0205, 0.0005)) * inB * step(0.06, zc) * dash1);
+        st = max(st, (gLine(vCloth.w - 0.0035, 0.00045) + gLine(vCloth.w + 0.0035, 0.00045)) * inB * step(0.04, zc) * dash2);
+        float seamGroove = gLine(vCloth.w, 0.0012) * inB * step(0.04, zc);
+        // palette
+        vec3 baseC = mix(vec3(0.075, 0.08, 0.09), vec3(0.09, 0.095, 0.11), uFemale);
+        vec3 bandC = vec3(0.035, 0.037, 0.042);
+        vec3 lime = vec3(0.62, 0.86, 0.12);
+        float panel = uFemale * inB * step(0.06, zc) * (1.0 - smoothstep(0.016, 0.018, vCloth.w));      // leggings side panel
+        float dots = panel * step(0.55, sin(vBind.y * 2400.0) * sin((vBind.x * 0.7 + vBind.z * 0.7) * 2400.0)) * gFade(vBind.y * 2400.0);
+        vec3 fab = baseC * (1.0 + 0.10 * knit);
+        fab = mix(fab, vec3(0.055, 0.058, 0.066), panel);
+        fab = mix(fab, bandC * (1.0 + 0.12 * bandRib), bands);
+        // brand stripe in the waistband / underband, trim at the bra neckline
+        float stripe = gLine(zc - 0.017, 0.0016) * band;
+        float trim = uFemale * inT * gLine(dT - 0.0055, 0.0011) * smoothstep(0.045, 0.06, zc);
+        fab = mix(fab, lime, max(stripe, trim) * 0.9);
+        fab = mix(fab, vec3(0.22, 0.23, 0.25), st * 0.85);
+        fab *= 1.0 - 0.5 * seamGroove;
+        fab *= 1.0 - 0.6 * dots;
+        float cav = clamp(dot(vColor.rgb, vec3(0.333)) / 0.92, 0.6, 1.05);
+        diffuseColor.rgb = mix(diffuseColor.rgb, fab * cav, cl);
+        float hgt = cl * (knit * 0.00012 + bands * bandRib * 0.00018 - st * 0.00025 - seamGroove * 0.0004 - dots * 0.00015);
+        // ---------------- muscle highlight
+        vec3 mcol = vPri > 0.75 ? vec3(0.92, 0.17, 0.06) : vec3(1.0, 0.56, 0.14);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mcol, smoothstep(0.04, 0.45, vMus) * (vPri > 0.75 ? 0.92 : 0.7) * (1.0 - 0.8 * cl));`)
+      .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, 0.78 - 0.18 * max(stripe, trim) - 0.1 * bands, cl);`)
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+        {
+          vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
+          float dhx = dFdx(hgt), dhy = dFdy(hgt);
+          vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx);
+          float det = dot(dpx, r1);
+          vec3 grad = sign(det) * (dhx * r1 + dhy * r2);
+          normal = normalize(abs(det) * normal - grad);
+        }`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         float fr = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 2.0);
+        totalEmissiveRadiance += vec3(0.05, 0.055, 0.06) * fr * cl;                      // soft fabric sheen
         vec3 gcol = vPri > 0.75 ? vec3(1.0, 0.25, 0.05) : vec3(1.0, 0.55, 0.0);
-        float gi = vMus * (vPri > 0.75 ? 1.0 : 0.45);
-        totalEmissiveRadiance += gcol * gi * (0.22 + 0.55 * uPump) + gcol * fr * gi * (0.6 + 1.3 * uPump);`);
+        float gi = vMus * (vPri > 0.75 ? 1.0 : 0.45) * (1.0 - 0.5 * cl);
+        totalEmissiveRadiance += gcol * gi * (0.3 + 0.8 * uPump) + gcol * fr * gi * (0.8 + 1.6 * uPump);`);
   };
   return m;
 }
@@ -557,14 +650,27 @@ export class Trainer {
         return new THREE.Matrix4().compose(V(...p), new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), rz), V(1, 1, 1)).invert();
       });
     }
+    this.gripLocal = data.head.grip || null;
+    FEMALE.value = g === "f" ? 1 : 0;
+    if (data.head.cloth?.shY) BRA.value.set(data.head.cloth.shY, data.head.cloth.yb);
     const mesh = new THREE.SkinnedMesh(data.g, this.bodyMat ||= bodyMaterial());
     mesh.bind(new THREE.Skeleton(this.bones, this.boneInv), new THREE.Matrix4());
     mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
     this.scene.add(mesh); this.skinned = mesh;
     // hide the simple primitive body
     b.root.traverse(o => { if (o.isMesh) o.visible = false; });
-    if (this.ex) this.setMask(this.ex);
+    if (this.ex) { this.setMask(this.ex); this.setGrip(this.ex); }
     this.kick();
+  }
+  setGrip(ex) {
+    const HOLD = ["db", "db2", "bar", "barS", "cbar", "latbar", "vhandle", "grips", "kb", "rope", "plate", "row", "legpress", "seatMachine",
+      "preacher", "cableTower", "pullbar", "dipbars", "rower", "bike", "treadmill"];
+    const P = ex.props || [];
+    const hold = P.some(p => HOLD.includes(p));
+    const hL = ex.gripL ?? (P.includes("dbR") && !P.includes("dbL") && !hold ? false : hold || P.includes("dbL"));
+    const hR = ex.gripR ?? (P.includes("dbL") && !P.includes("dbR") && !hold ? false : hold || P.includes("dbR"));
+    const mi = this.skinned?.morphTargetInfluences;
+    if (mi) { mi[0] = hL ? 0 : 1; if (mi.length > 1) mi[1] = hR ? 0 : 1; }
   }
   setMask(ex) {
     MASK.value.fill(0);
@@ -611,6 +717,8 @@ export class Trainer {
       else if (p === "lat") this.props.add(latMachine());
       else if (p === "row") this.props.add(cableRow());
       else if (p === "db") this.db.forEach(d => d.visible = true);
+      else if (p === "dbL") this.db[0].visible = true;
+      else if (p === "dbR") this.db[1].visible = true;
       else if (p === "db2") this.db2.visible = true;
       else if (p === "bar") this.bar.visible = true;
       else if (p === "barS") this.barS.visible = true;
@@ -647,6 +755,7 @@ export class Trainer {
         if (pri) { const g = new THREE.Mesh(m.geometry, glowMat); g.scale.setScalar(1.28); g.castShadow = false; g.receiveShadow = false; m.add(g); m.userData.glow = g; }
       }
     this.setMask(ex);
+    this.setGrip(ex);
     if (this.skinned) this.body.root.traverse(o => { if (o.isMesh) o.visible = false; });
     this.resetView();
     this.apply(0);
@@ -817,12 +926,11 @@ export class Trainer {
 
   placeProps(gripMode) {
     const { L, R } = this.body.arms;
-    if (this.skinned) for (const A of [L, R]) {          // the sculpted hand holds things in front of the palm
-      const q = A.hand.getWorldQuaternion(new THREE.Quaternion());
-      A.grip = A.grip.clone().add(V(0, -0.004, 0.026).applyQuaternion(q));
+    if (this.skinned && this.gripLocal) for (const [A, k] of [[L, "L"], [R, "R"]]) {   // centre of the curled fingers
+      A.grip = A.hand.localToWorld(V(...this.gripLocal[k]));
     }
     const gl = L.grip, gr = R.grip;
-    if (this.db[0].visible) {
+    if (this.db[0].visible || this.db[1].visible) {
       for (const [d, A] of [[this.db[0], L], [this.db[1], R]]) {
         A.hand.getWorldPosition(d.position);
         d.position.copy(A.grip);
@@ -846,7 +954,7 @@ export class Trainer {
         this.vhandle.quaternion.copy(basisQuat(side, yy, toC));
       }
       if (this.cable.visible) {
-        const a = this.cableFrom, bpt = this.latbar.visible ? mid.clone().add(up.clone().multiplyScalar(0.01)) : mid.clone().add(this.cableFrom.clone().sub(mid).normalize().multiplyScalar(0.13));
+        const a = this.cableFrom, bpt = this.latbar.visible ? mid.clone().add(up.clone().multiplyScalar(0.085)) : mid.clone().add(this.cableFrom.clone().sub(mid).normalize().multiplyScalar(0.13));
         const pos = this.cable.geometry.attributes.position; pos.setXYZ(0, a.x, a.y, a.z); pos.setXYZ(1, bpt.x, bpt.y, bpt.z); pos.needsUpdate = true;
       }
     }
