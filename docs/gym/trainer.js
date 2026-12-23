@@ -419,7 +419,7 @@ async function fetchBody(url) {
   const col = new Uint8Array(buf, o, nv * 3); o += al(nv * 3);
   const ji = new Uint8Array(buf, o, nv * 4); o += nv * 4;
   const jw = new Uint8Array(buf, o, nv * 4); o += nv * 4;
-  const mu = new Uint8Array(buf, o, nv * 2); o += al(nv * 2);
+  const MC = head.muscle2 ? 4 : 2, mu = new Uint8Array(buf, o, nv * MC); o += al(nv * MC);
   const idx = new Uint32Array(buf, o, head.ni); o += head.ni * 4;
   const morphs = [];
   if (head.morph) {                                   // open-hand shapes (left, right), relative to the gripping hands
@@ -432,14 +432,18 @@ async function fetchBody(url) {
   }
   const pos = new Float32Array(nv * 3), lo = head.lo, sz = head.hi.map((h, k) => h - lo[k]);
   for (let i = 0; i < nv * 3; i++) { const k = i % 3; pos[i] = lo[k] + q[i] / 65535 * sz[k]; }
-  const mus = new Float32Array(nv * 2); for (let i = 0; i < nv; i++) { mus[i * 2] = mu[i * 2]; mus[i * 2 + 1] = mu[i * 2 + 1] / 255; }
+  const mus = new Float32Array(nv * 4);
+  for (let i = 0; i < nv; i++) {
+    mus[i * 4] = mu[i * MC]; mus[i * 4 + 1] = mu[i * MC + 1] / 255;
+    if (MC === 4) { mus[i * 4 + 2] = mu[i * 4 + 2]; mus[i * 4 + 3] = mu[i * 4 + 3] / 255; }
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   g.setAttribute("normal", new THREE.BufferAttribute(n8, 3, true));
   g.setAttribute("color", new THREE.BufferAttribute(col, 3, true));
   g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(Uint16Array.from(ji), 4));
   g.setAttribute("skinWeight", new THREE.BufferAttribute(jw, 4, true));
-  g.setAttribute("muscle", new THREE.BufferAttribute(mus, 2));
+  g.setAttribute("muscle", new THREE.BufferAttribute(mus, 4));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   if (morphs.length) { g.morphAttributes.position = morphs; g.morphTargetsRelative = true; }
   const clothF = new Float32Array(nv * 4);
@@ -455,15 +459,20 @@ function bodyMaterial() {
   m.extensions = { derivatives: true };
   m.onBeforeCompile = sh => {
     sh.uniforms.uMask = MASK; sh.uniforms.uPump = PUMP; sh.uniforms.uFemale = FEMALE; sh.uniforms.uBra = BRA;
-    sh.vertexShader = "attribute vec2 muscle;\nattribute vec4 cloth;\nuniform float uMask[16];\nuniform float uPump;\nvarying float vMus;\nvarying float vPri;\nvarying vec4 vCloth;\nvarying vec3 vBind;\n" +
+    sh.vertexShader = "attribute vec4 muscle;\nattribute vec4 cloth;\nuniform float uMask[16];\nuniform float uPump;\nvarying float vMus;\nvarying float vPri;\nvarying vec4 vCloth;\nvarying vec3 vBind;\n" +
       sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
-        float mk = uMask[int(muscle.x + 0.5)];
-        vMus = mk > 0.0 ? muscle.y : 0.0; vPri = mk;
+        float mk = uMask[int(muscle.x + 0.5)], mk2 = uMask[int(muscle.z + 0.5)];
+        float a1 = muscle.y * step(0.01, mk), a2 = muscle.w * step(0.01, mk2);
+        vMus = clamp(a1 + a2, 0.0, 1.0); vPri = (a1 * mk + a2 * mk2) / max(a1 + a2, 1e-3);
         vCloth = cloth; vBind = position;
-        transformed += objectNormal * vMus * step(0.75, mk) * uPump * 0.0045 * (1.0 - step(0.0, max(cloth.x, cloth.y)) * 0.6);`);
+        transformed += objectNormal * vMus * step(0.75, vPri) * uPump * 0.0045 * (1.0 - step(0.0, max(cloth.x, cloth.y)) * 0.6);`);
     sh.fragmentShader = "uniform float uPump;\nuniform vec2 uBra;\nuniform float uFemale;\nvarying float vMus;\nvarying float vPri;\nvarying vec4 vCloth;\nvarying vec3 vBind;\n" +
       `float gLine(float d, float w) { float a = fwidth(d) + 1e-5; return 1.0 - smoothstep(w - a, w + a, abs(d)); }
-       float gFade(float ph) { return clamp(1.0 - fwidth(ph) * 0.35, 0.0, 1.0); }\n` +
+       float gFade(float ph) { return clamp(1.0 - fwidth(ph) * 0.35, 0.0, 1.0); }
+       float gHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+       float gNoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+         return mix(mix(mix(gHash(i), gHash(i + vec3(1,0,0)), f.x), mix(gHash(i + vec3(0,1,0)), gHash(i + vec3(1,1,0)), f.x), f.y),
+                    mix(mix(gHash(i + vec3(0,0,1)), gHash(i + vec3(1,0,1)), f.x), mix(gHash(i + vec3(0,1,1)), gHash(i + vec3(1,1,1)), f.x), f.y), f.z); }\n` +
       sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
         // ---------------- garments (drawn from signed-distance fields baked on the body)
         float aaB = fwidth(vCloth.x) + 1e-5, aaT = fwidth(vCloth.y) + 1e-5;
@@ -516,12 +525,17 @@ function bodyMaterial() {
         fab *= 1.0 - 0.6 * dots;
         float cav = clamp(dot(vColor.rgb, vec3(0.333)) / 0.92, 0.6, 1.05);
         diffuseColor.rgb = mix(diffuseColor.rgb, fab * cav, cl);
-        float hgt = cl * (knit * 0.00012 + bands * bandRib * 0.00018 - st * 0.00025 - seamGroove * 0.0004 - dots * 0.00015);
+        // skin: fine pores + soft unevenness (procedural, so it stays sharp at any zoom)
+        float sk1 = gNoise(vBind * 1400.0), sk2 = gNoise(vBind * 380.0);
+        float skinFade = clamp(1.0 - fwidth(vBind.x * 1400.0) * 0.5, 0.0, 1.0);
+        float skinH = (sk1 - 0.5) * 0.00003 * skinFade + (sk2 - 0.5) * 0.00005;
+        diffuseColor.rgb *= 1.0 + (1.0 - cl) * (sk2 - 0.5) * 0.035;
+        float hgt = (1.0 - cl) * skinH + cl * (knit * 0.00012 + bands * bandRib * 0.00018 - st * 0.00025 - seamGroove * 0.0004 - dots * 0.00015);
         // ---------------- muscle highlight
         vec3 mcol = vPri > 0.75 ? vec3(0.92, 0.17, 0.06) : vec3(1.0, 0.56, 0.14);
-        diffuseColor.rgb = mix(diffuseColor.rgb, mcol, smoothstep(0.04, 0.45, vMus) * (vPri > 0.75 ? 0.92 : 0.7) * (1.0 - 0.8 * cl));`)
+        diffuseColor.rgb = mix(diffuseColor.rgb, mcol, smoothstep(0.05, 0.6, vMus) * (vPri > 0.75 ? 0.72 : 0.5) * (1.0 - 0.8 * cl));`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor, 0.78 - 0.18 * max(stripe, trim) - 0.1 * bands, cl);`)
+        roughnessFactor = mix(roughnessFactor * (0.92 + 0.16 * sk1), 0.78 - 0.18 * max(stripe, trim) - 0.1 * bands, cl);`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         {
           vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
@@ -535,7 +549,7 @@ function bodyMaterial() {
         float fr = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 2.0);
         totalEmissiveRadiance += vec3(0.05, 0.055, 0.06) * fr * cl;                      // soft fabric sheen
         vec3 gcol = vPri > 0.75 ? vec3(1.0, 0.25, 0.05) : vec3(1.0, 0.55, 0.0);
-        float gi = vMus * (vPri > 0.75 ? 1.0 : 0.45) * (1.0 - 0.5 * cl);
+        float gi = vMus * (vPri > 0.75 ? 1.0 : 0.45) * (1.0 - 0.85 * cl);
         totalEmissiveRadiance += gcol * gi * (0.3 + 0.8 * uPump) + gcol * fr * gi * (0.8 + 1.6 * uPump);`);
   };
   return m;
@@ -644,11 +658,24 @@ export class Trainer {
         def.push(["thigh" + k, b.legs[k].thigh, hp, a], ["shin" + k, b.legs[k].shin, kn, a], ["foot" + k, b.legs[k].ankle, an, 0]);
       }
       const byName = Object.fromEntries(def.map(d => [d[0], d]));
-      this.bones = data.head.bones.map(n => { const bn = new THREE.Bone(); bn.name = n; byName[n][1].add(bn); return bn; });
+      // helper bones (elbows, knees, shoulders, hips, wrists) sit at the joint and take half the child's rotation
+      const helpers = Object.fromEntries((data.head.helpers || []).map(([h, p, c]) => [h, [p, c]]));
+      this.helpers = [];
+      this.bones = data.head.bones.map(n => {
+        const bn = new THREE.Bone(); bn.name = n;
+        if (helpers[n]) { bn.matrixAutoUpdate = false; this.scene.add(bn); this.helpers.push([bn, ...helpers[n]]); }
+        else byName[n][1].add(bn);
+        return bn;
+      });
+      const bindOf = n => {
+        if (helpers[n]) { const [p, c] = helpers[n]; return [byName[c][2], (byName[p][3] + byName[c][3]) / 2]; }
+        return [byName[n][2], byName[n][3]];
+      };
       this.boneInv = data.head.bones.map(n => {
-        const [, , p, rz] = byName[n];
+        const [p, rz] = bindOf(n);
         return new THREE.Matrix4().compose(V(...p), new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), rz), V(1, 1, 1)).invert();
       });
+      this.boneByName = Object.fromEntries(this.bones.map(b => [b.name, b]));
     }
     this.gripLocal = data.head.grip || null;
     FEMALE.value = g === "f" ? 1 : 0;
@@ -1031,7 +1058,18 @@ export class Trainer {
       if (m.material === MUSCLE.primary) m.scale.copy(m.userData.base).multiplyScalar(k);
     const rp = this.body.root.position; this.blob.position.x = rp.x; this.blob.position.z = rp.z;
     this.frameCamera();
+    this.updateHelpers();
     this.renderer.render(this.scene, this.camera);
+  }
+  updateHelpers() {
+    if (!this.helpers?.length || !this.skinned) return;
+    this.scene.updateMatrixWorld();
+    const qp = new THREE.Quaternion(), qc = new THREE.Quaternion(), pos = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1), tmp = new THREE.Vector3();
+    for (const [bn, p, c] of this.helpers) {
+      const P = this.boneByName[p], C = this.boneByName[c];
+      P.matrixWorld.decompose(tmp, qp, s); C.matrixWorld.decompose(pos, qc, s);
+      bn.matrix.compose(pos, qp.slerp(qc, 0.5), s.set(1, 1, 1)); bn.matrixWorld.copy(bn.matrix);
+    }
   }
   _loop(ts) {
     if (!this.running) return;

@@ -21,6 +21,9 @@ namespace GestureGym
         [DllImport("__Internal")] static extern string GG_AccountUsername();
         [DllImport("__Internal")] static extern void GG_AccountCheck(string u, string go, string method);
         [DllImport("__Internal")] static extern void GG_AccountClaim(string u, string name, string player, string go, string method);
+        [DllImport("__Internal")] static extern void GG_AccountOpen(string mode, string player, string go, string method);
+        /// <summary>Open the shared account screen (account.js): "onboard", "edit", "login" or "account".</summary>
+        public static void AccountOpen(string mode, string player, string go, string method) { GG_AccountOpen(mode, player, go, method); }
         /// <summary>Unique username shared with the Gym Tracker (account.js). Empty if not created yet.</summary>
         public static string AccountUsername() { try { return GG_AccountUsername() ?? ""; } catch { return ""; } }
         public static void AccountCheck(string u, string go, string method) { GG_AccountCheck(u, go, method); }
@@ -43,6 +46,8 @@ namespace GestureGym
         { var g = GameObject.Find(go); if (g) g.SendMessage(method, "{\"username\":\"" + u + "\",\"status\":\"ok\"}"); }
         public static void AccountClaim(string u, string name, string player, string go, string method)
         { PlayerPrefs.SetString("acct_username", u); var g = GameObject.Find(go); if (g) g.SendMessage(method, "{\"ok\":true,\"username\":\"" + u + "\",\"name\":\"" + u + "\"}"); }
+        public static void AccountOpen(string mode, string player, string go, string method)
+        { Debug.Log("[account] the shared account screen only runs in the WebGL build (" + mode + ")"); var g = GameObject.Find(go); if (g) g.SendMessage(method, "{\"ok\":false}"); }
         public static void SetPreview(bool on) { }
         public static void SetTrackers(bool face, bool hands, bool body) { }
         public static void OpenUrl(string url) { Application.OpenURL(url); }

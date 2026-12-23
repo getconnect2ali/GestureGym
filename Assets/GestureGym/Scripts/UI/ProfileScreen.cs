@@ -84,7 +84,7 @@ namespace GestureGym
 
         void Identity()
         {
-            float h = narrow ? 250 : 170;
+            float h = narrow ? 270 : 170;
             var c = UIKit.BorderBox(col, UIKit.Card, UIKit.Line, 28, 0, y, W, h, "Identity").transform;
             var av = UIKit.Dot(c, UIKit.Lavender, "Avatar");
             av.rectTransform.Place(Pad, 36, 96, 96);
@@ -97,14 +97,16 @@ namespace GestureGym
             var user = NamePrompt.Username;
             float fw = Mathf.Min(420, W - x - Pad);
             UIKit.Label(c, string.IsNullOrEmpty(user) ? "Not created yet" : "@" + user, 26, string.IsNullOrEmpty(user) ? UIKit.Muted : UIKit.Text, FontStyle.Bold, TextAnchor.MiddleLeft)
-                .rectTransform.Place(x, 60, fw - 130, 54);
-            UIKit.Btn(c, string.IsNullOrEmpty(user) ? "Create" : "Change", UIKit.Bg, UIKit.Lime, 17, () => NamePrompt.Show("profile", "Save username", () => App.I.ShowProfile(0)), 999, UIKit.Line2)
-                .Rt().Place(x + fw - 120, 64, 120, 46);
+                .rectTransform.Place(x, 60, fw - 150, 54);
+            UIKit.Btn(c, string.IsNullOrEmpty(user) ? "Create" : "Edit", UIKit.Bg, UIKit.Lime, 17, () => NamePrompt.Show("profile", "Save username", () => App.I.ShowProfile(0)), 999, UIKit.Line2)
+                .Rt().Place(x + fw - 120, 40, 120, 46);
+            UIKit.Btn(c, "Login code", UIKit.Lime, UIKit.Bg, 17, () => AccountUI.Open("account", r => App.I.ShowProfile(0)), 999)
+                .Rt().Place(x + fw - 140, 96, 140, 46);
             int first = Activity.All.Count > 0 ? 0 : -1;
             string since = first >= 0 ? "Active since " + Activity.All[0].Local.ToString("d MMM yyyy") : "No activity yet. Start a reset or a game.";
             string work = "Works as " + Routines.All[Settings.Profession].Name;
             var meta = UIKit.Label(c, since + "\n" + work, 16, UIKit.Soft);
-            meta.rectTransform.Place(narrow ? Pad : x + 450, narrow ? 140 : 52, narrow ? W - Pad * 2 : W - x - 450 - Pad, 60);
+            meta.rectTransform.Place(narrow ? Pad : x + 450, narrow ? 166 : 52, narrow ? W - Pad * 2 : W - x - 450 - Pad, 60);
             y += h + 24;
         }
 

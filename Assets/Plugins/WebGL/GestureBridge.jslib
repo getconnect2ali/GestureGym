@@ -61,6 +61,11 @@ mergeInto(LibraryManager.library, {
     if (window.GGAccount) GGAccount.unityClaim(UTF8ToString(u), UTF8ToString(name), UTF8ToString(player), G, M);
     else if (window.unityInstance) unityInstance.SendMessage(G, M, JSON.stringify({ ok: false, error: "Accounts aren't loaded. Refresh the page.", offline: true }));
   },
+  GG_AccountOpen: function (mode, player, go, method) {
+    var G = UTF8ToString(go), M = UTF8ToString(method);
+    if (window.GGAccount && GGAccount.unityOpen) GGAccount.unityOpen(UTF8ToString(mode), UTF8ToString(player), G, M);
+    else if (window.unityInstance) unityInstance.SendMessage(G, M, JSON.stringify({ ok: false, offline: true }));
+  },
   GG_OpenUrl: function (url) {
     var u = UTF8ToString(url);
     if (window.GG && window.GG.openUrl) window.GG.openUrl(u); else window.open(u, "_blank");

@@ -73,54 +73,14 @@ export async function pushStats() {
 
 // ---------------------------------------------------------------- onboarding (create username)
 export function openOnboarding({ then } = {}) {
-  const P = C.S.profile;
-  let pick = SOC.me?.avatar || "💪", vis = "public", status = "", t = 0;
-  const suggest = A().clean((P.name || "").replace(/\s+/g, "_")).replace(/[^a-z0-9_.]/g, "").slice(0, 16);
-  C.modal(`<div class="onb">
-      <div class="onb-hero"><span class="logo big"><i></i><i></i></span></div>
-      <h3>Create your username</h3>
-      <p class="muted">Friends find you by it, and it shows on leaderboards in Gym Tracker and Gesture Gym.</p>
-      <div class="avpick">${AVATARS.map(a => `<button class="${a === pick ? "on" : ""}" data-av="${a}">${a}</button>`).join("")}</div>
-      <label class="f"><span>Your name</span><input class="in" id="oName" maxlength="30" value="${esc(P.name || "")}" placeholder="e.g. Ali Hussain"></label>
-      <label class="f"><span>Username</span><div class="uname"><b>@</b><input class="in" id="oUser" maxlength="20" autocapitalize="off" autocomplete="off" spellcheck="false" value="${esc(me() || suggest)}" placeholder="ali_fit"></div><small id="oMsg" class="umsg"></small></label>
-      <label class="f"><span>Who can see your stats?</span>
-        <div class="seg" id="oVis"><button data-vis="public" class="on">🌍 Everyone</button><button data-vis="friends">👥 Friends</button><button data-vis="private">🔒 Only me</button></div></label>
-      <button class="btn" id="oGo" style="margin-top:16px">Create account</button>
-      <button class="link" id="oSkip">Not now</button></div>`, c => {
-    const u = c.querySelector("#oUser"), msg = c.querySelector("#oMsg"), go = c.querySelector("#oGo");
-    const check = () => {
-      clearTimeout(t); const v = A().clean(u.value); u.value = v.replace(/[^a-z0-9_.]/g, "");
-      if (!u.value) { msg.textContent = ""; return; }
-      if (!A().valid(u.value)) { msg.className = "umsg bad"; msg.textContent = "3–20 letters, numbers, _ or ."; status = "invalid"; return; }
-      msg.className = "umsg"; msg.textContent = "Checking…";
-      t = setTimeout(async () => {
-        const val = u.value;
-        try { status = await A().check(val); } catch (e) { status = "error"; msg.className = "umsg bad"; msg.textContent = A().errText(e); return; }
-        if (val !== u.value) return;
-        msg.className = "umsg " + (status === "ok" ? "good" : "bad");
-        msg.textContent = status === "ok" ? "✓ @" + val + " is available" : status === "taken" ? "That username is taken" : "3–20 letters, numbers, _ or .";
-      }, 350);
-    };
-    u.addEventListener("input", check); check();
-    c.querySelectorAll("[data-av]").forEach(b => b.onclick = () => { pick = b.dataset.av; c.querySelectorAll("[data-av]").forEach(x => x.classList.toggle("on", x === b)); });
-    c.querySelectorAll("[data-vis]").forEach(b => b.onclick = () => { vis = b.dataset.vis; c.querySelectorAll("[data-vis]").forEach(x => x.classList.toggle("on", x === b)); });
-    c.querySelector("#oSkip").onclick = () => { C.S.flags.onbSkip = Date.now(); C.save(false); C.closeModal(); };
-    go.onclick = async () => {
-      const name = c.querySelector("#oName").value.trim() || u.value;
-      if (!A().valid(u.value)) { msg.className = "umsg bad"; msg.textContent = "Pick a username first"; u.focus(); return; }
-      go.disabled = true; go.textContent = "Creating…";
-      try {
-        await A().claim(u.value, name, C.S.player || null);
-        await call("gg_update", { p_name: name, p_avatar: pick, p_bio: null, p_visibility: vis });
-        C.S.profile = { ...C.S.profile, name, t: Date.now() }; C.save();
-        await refreshMe(); pushStats(); refreshFriends();
-        C.closeModal(); C.toast("Welcome, @" + A().username() + " 🎉"); C.confetti(); C.track("gym_username_created");
-        C.render(); then && then();
-      } catch (e) {
-        go.disabled = false; go.textContent = "Create account";
-        msg.className = "umsg bad"; msg.textContent = A().errText(e);
-      }
-    };
+  // same account screen as Gesture Gym (account.js): name + unique username, or log in with a code
+  A().ui("onboard", { allowSkip: true, name: C.S.profile.name || "", player: C.S.player || null }, async r => {
+    if (r?.skipped) { C.S.flags.onbSkip = Date.now(); C.save(false); return; }
+    if (!r?.ok) return;
+    if (r.name && !r.login) { C.S.profile = { ...C.S.profile, name: r.name, t: Date.now() }; C.save(); }
+    await refreshMe(); pushStats(); refreshFriends(); refreshDuels?.();
+    if (!r.login) { C.toast("Welcome, @" + A().username() + " 🎉"); C.confetti(); C.track("gym_username_created"); }
+    C.render(); then && then();
   });
 }
 

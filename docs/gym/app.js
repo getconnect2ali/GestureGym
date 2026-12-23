@@ -568,12 +568,13 @@ function viewMe() {
       </div>
       <button class="btn" data-act="saveProfile" style="margin-top:14px">Save</button>
     </div>
-    <h2>Cloud backup</h2>
+    <h2>Account & login</h2>
     <div class="card">
+      <div class="acct-row"><div class="acct-av">${esc(((P.name || window.GGAccount?.username() || "?")[0] || "?").toUpperCase())}</div>
+        <div><b>${esc(P.name || "No name yet")}</b><small>${window.GGAccount?.username() ? "@" + esc(GGAccount.username()) : "No username yet"}</small></div></div>
       <div id="syncState" class="sync"><i></i></div>
-      <p class="muted" style="font-size:13px;margin:10px 0 8px">Everything is saved on this phone and backed up to the cloud. To use your account on another phone or laptop, enter this private code there. It works like a password, so never share it.</p>
-      <div class="code" id="code">${esc(S.key.match(/.{1,4}/g).join("-"))}</div>
-      <div class="grid2" style="margin-top:10px"><button class="btn small ghost" data-act="copy">Copy code</button><button class="btn small ghost" data-act="usecode">Use another code</button></div>
+      <p class="muted" style="font-size:13px;margin:10px 0 8px">One account for Gym Tracker and Gesture Gym. Your data is backed up to the cloud. To use it on another phone or computer, log in there with your login code.</p>
+      <div class="grid2" style="margin-top:10px"><button class="btn small" data-act="account">Login code</button><button class="btn small ghost" data-act="usecode">Log in with a code</button></div>
     </div>
     ${tipsHTML()}
     <h2>Data</h2>
@@ -606,6 +607,7 @@ document.addEventListener("click", e => {
     const c = S.key.match(/.{1,4}/g).join("-");
     (navigator.clipboard?.writeText(c) || Promise.reject()).then(() => toast("Code copied"), () => prompt("Copy your code", c));
   } else if (a === "usecode") codeModal();
+  else if (a === "account") window.GGAccount?.ui("account", { name: S.profile.name || "" });
   else if (a === "reset") {
     if (confirm("Clear all Gym Tracker data on this phone? Your cloud backup stays, and you can restore it with your code.")) {
       const k = S.key; S = blank(); S.key = k; save(false); render(); toast("Cleared on this phone");
@@ -644,6 +646,7 @@ function measureModal() {
   });
 }
 function codeModal() {
+  if (window.GGAccount?.ui) { GGAccount.ui("login", { back: "account" }); return; }
   modal(`<h3 style="font-size:20px">Use a code</h3><p class="muted" style="margin:4px 0 0">Paste the code from your other device. Data on both will be combined.</p>
     <label class="f"><span>Code</span><input class="in" id="cIn" placeholder="xxxx-xxxx-…" autocomplete="off" autocapitalize="off"></label>
     <div class="grid2" style="margin-top:14px"><button class="btn ghost" id="mCancel">Cancel</button><button class="btn" id="mOk">Load</button></div>`, c => {
@@ -662,7 +665,7 @@ function codeModal() {
 
 // ---------------------------------------------------------------- 3D coach + exercise sheet
 let coach = null, coachP = null, thumbR = null, cur = { day: 0, i: 0 };
-const THUMB_V = "9"; const THUMBS = {};
+const THUMB_V = "10"; const THUMBS = {};
 const thumbKey = () => "gym_thumbs_" + THUMB_V + window.__gymGender;
 const loadThumbs = () => { for (const k in THUMBS) delete THUMBS[k]; try { Object.assign(THUMBS, JSON.parse(localStorage.getItem(thumbKey()) || "{}")); } catch (_) {} };
 loadThumbs();
@@ -943,6 +946,20 @@ function motivation(d, done, total) {
   else msg = `<b>${done}/${total} sets done</b><small>${total - done} to go. You've got this.</small>`;
   return `<div class="card moti"><div>${msg}</div><div class="wk-goal"><small>Week goal</small><b>${Math.min(wkw, goal)}/${goal}</b><div class="dots">${[...Array(goal)].map((_, i) => `<i class="${i < wkw ? "on" : ""}"></i>`).join("")}</div></div></div>`;
 }
+
+// ---------------------------------------------------------------- shared account events (account.js)
+window.addEventListener("ggaccount", async e => {
+  const d = e.detail || {};
+  if (d.name && d.type !== "login") { S.profile = { ...S.profile, name: d.name, t: now() }; save(); }
+  if (d.type === "login" && d.key && d.key !== S.key) {
+    try {
+      const r = await rpc("gym_load", { p_key: d.key });
+      S.key = d.key; if (r) merge(r); save(); toast("Logged in" + (d.username ? " as @" + d.username : "")); track("gym_code_used");
+    } catch (_) { S.key = d.key; save(); toast("Logged in. We'll sync when you're online."); }
+    Social.boot();
+  }
+  render();
+});
 
 // ---------------------------------------------------------------- boot
 Fuel.init({ get S() { return S; }, save, track, esc, modal, closeModal, toast, render, dkey });

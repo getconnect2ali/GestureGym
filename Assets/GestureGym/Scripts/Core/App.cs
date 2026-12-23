@@ -73,6 +73,15 @@ namespace GestureGym
             Backend.Identify();
             Backend.Track("app_open", Backend.Props("mobile", Application.isMobilePlatform, "nights_done", NightProgram.Done, "returning", Activity.All.Count > 0));
             ShowMenu();
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (NamePrompt.Needed) Invoke(nameof(AskAccount), 0.8f);   // ask for name + username at the start
+#endif
+        }
+
+        void AskAccount()
+        {
+            if (!NamePrompt.Needed || AccountUI.IsOpen) return;
+            AccountUI.Open("onboard", r => { if (r.ok && !inGame) ShowMenu(); });
         }
 
         public void ResetCamera()

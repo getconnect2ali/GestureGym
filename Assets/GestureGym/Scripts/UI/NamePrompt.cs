@@ -33,8 +33,24 @@ namespace GestureGym
         float openT;
 
         /// <summary>Ask for a name, then run `then`. `what` names the thing that starts, e.g. "Blink Runner".</summary>
+        public static void SetUser(string u) { cachedUser = u; if (!string.IsNullOrEmpty(u)) Activity.PlayerName = u; }
+
         public static void Show(string what, string button, Action then)
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // same account screen as the Gym Tracker (HTML, account.js)
+            bool profile = what == "profile";
+            AccountUI.Open(profile && !string.IsNullOrEmpty(Username) ? "edit" : "onboard", r =>
+            {
+                if (r.ok) { if (then != null) then(); return; }
+                if (!profile && (r.offline || r.skipped))
+                {
+                    offlineOk = true;   // play this session without an account; we ask again next time
+                    if (then != null) then();
+                }
+            });
+            return;
+#endif
             var old = GameObject.Find("NamePrompt"); if (old) Destroy(old);
             var canvas = UIKit.MakeCanvas("NamePrompt", 800);
             canvas.gameObject.name = "NamePrompt";
