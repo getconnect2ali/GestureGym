@@ -615,3 +615,8 @@ img, svg, canvas, video { max-width: 100%; }
 .acct-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
 .acct-av { width: 48px; height: 48px; border-radius: 50%; background: #b9a7ff; color: #1b1630; font-weight: 800; font-size: 20px; display: flex; align-items: center; justify-content: center; flex: none; }
 .acct-row b { display: block; font-size: 17px; } .acct-row small { color: var(--muted); font-size: 14px; }
+
+/* Desktop / laptop (mouse or trackpad) only: page scroll fix. Phones (hover:none) are untouched. */
+@media (hover: hover) and (pointer: fine) {
+  html, body { overflow-x: clip; overflow-y: visible; }
+}
